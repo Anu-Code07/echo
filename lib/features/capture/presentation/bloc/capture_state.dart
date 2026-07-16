@@ -49,14 +49,40 @@ final class CaptureSuccess extends CaptureState {
     required this.destination,
     this.post,
     this.story,
+    this.optimistic = false,
+    this.localMediaPath,
   });
 
   final CaptureDestination destination;
   final PostEntity? post;
   final StoryEntity? story;
+  final bool optimistic;
+  final String? localMediaPath;
 
   @override
-  List<Object?> get props => [destination, post, story];
+  List<Object?> get props => [destination, post, story, optimistic, localMediaPath];
+}
+
+/// Background upload finished (success or failure).
+final class CaptureUploadSettled extends CaptureState {
+  const CaptureUploadSettled({
+    required this.destination,
+    required this.localId,
+    this.post,
+    this.story,
+    this.errorMessage,
+  });
+
+  final CaptureDestination destination;
+  final String localId;
+  final PostEntity? post;
+  final StoryEntity? story;
+  final String? errorMessage;
+
+  bool get failed => errorMessage != null;
+
+  @override
+  List<Object?> get props => [destination, localId, post, story, errorMessage];
 }
 
 final class CaptureFailure extends CaptureState {

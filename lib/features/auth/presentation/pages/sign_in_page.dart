@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/motion/echo_motion.dart';
 import '../../../../core/theme/echo_colors.dart';
@@ -14,6 +14,7 @@ import '../../../../core/theme/echo_typography.dart';
 import '../../../../core/widgets/brand_widgets.dart';
 import '../../../../core/widgets/echo_brand_name.dart';
 import '../../../../core/widgets/echo_text.dart';
+import '../../../../core/widgets/google_logo.dart';
 import '../bloc/auth_bloc.dart';
 
 class SignInPage extends StatefulWidget {
@@ -377,15 +378,7 @@ class _GoogleSignInButton extends StatelessWidget {
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: EchoColors.soft,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(LucideIcons.chrome, size: 16, color: EchoColors.ink),
-                  ),
+                  const GoogleLogo(size: 22),
                   const SizedBox(width: EchoSpacing.sm),
                   Text(
                     'Continue with Google',

@@ -33,7 +33,12 @@ class CaptureRepositoryImpl implements CaptureRepository {
     try {
       final fromCamera = isVideo
           ? await _imagePicker.pickVideo(source: ImageSource.camera, maxDuration: const Duration(seconds: 60))
-          : await _imagePicker.pickImage(source: ImageSource.camera, imageQuality: 85);
+          : await _imagePicker.pickImage(
+              source: ImageSource.camera,
+              imageQuality: 85,
+              preferredCameraDevice: CameraDevice.rear,
+              requestFullMetadata: false,
+            );
       if (fromCamera != null) {
         return CaptureMedia(
           path: fromCamera.path,

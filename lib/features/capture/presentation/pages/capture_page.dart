@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/motion/echo_motion.dart';
 import '../../../../core/theme/echo_colors.dart';
@@ -99,10 +99,10 @@ class _CapturePageState extends State<CapturePage> {
       listener: (context, state) {
         if (state is CaptureSuccess) {
           EchoMotion.success();
-          if (state.destination == CaptureDestination.feed) {
-            context.read<FeedBloc>().add(const FeedLoadRequested());
-          } else {
-            context.read<StoryBloc>().add(const StoryLoadRequested());
+          if (state.destination == CaptureDestination.feed && state.post != null) {
+            context.read<FeedBloc>().add(FeedOptimisticPostAdded(state.post!));
+          } else if (state.destination == CaptureDestination.story && state.story != null) {
+            context.read<StoryBloc>().add(StoryOptimisticAdded(state.story!));
           }
           context.go('/today');
         }
@@ -132,7 +132,6 @@ class _CapturePageState extends State<CapturePage> {
                     CaptureFailure(:final mediaType) => mediaType,
                     _ => null,
                   };
-                  final uploading = state is CaptureUploading;
                   final picking = state is CapturePicking;
                   final recording = state is CaptureRecording;
                   final error = state is CaptureFailure ? state.message : null;
@@ -164,7 +163,7 @@ class _CapturePageState extends State<CapturePage> {
                                 ),
                                 if (mediaPath != null)
                                   IconButton(
-                                    onPressed: uploading ? null : () => _retake(mediaType),
+                                    onPressed: () => _retake(mediaType),
                                     icon: const Icon(LucideIcons.rotateCcw, color: EchoColors.canvas),
                                     style: IconButton.styleFrom(backgroundColor: EchoColors.canvas.withValues(alpha: 0.12)),
                                   ),
@@ -214,7 +213,7 @@ class _CapturePageState extends State<CapturePage> {
                           padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.md, EchoSpacing.screenH, 0),
                           child: _DestinationPicker(
                             value: _destination,
-                            onChanged: uploading ? null : (d) => setState(() => _destination = d),
+                            onChanged: (d) => setState(() => _destination = d),
                           ),
                         ),
                         Padding(
@@ -222,34 +221,53 @@ class _CapturePageState extends State<CapturePage> {
                           child: Container(
                             padding: const EdgeInsets.all(EchoSpacing.md),
                             decoration: BoxDecoration(
-                              color: EchoColors.canvas.withValues(alpha: 0.1),
+                              color: EchoColors.canvas,
                               borderRadius: BorderRadius.circular(EchoRadii.lg),
-                              border: Border.all(color: EchoColors.canvas.withValues(alpha: 0.08)),
                             ),
                             child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                EchoText(
+                                  _destination == CaptureDestination.story ? 'Story text' : 'Caption',
+                                  variant: EchoTextVariant.label,
+                                  color: EchoColors.mute,
+                                ),
+                                const SizedBox(height: EchoSpacing.xs),
                                 TextField(
                                   controller: _caption,
-                                  style: EchoTypography.body(color: EchoColors.canvas),
+                                  style: EchoTypography.body(color: EchoColors.ink),
                                   decoration: InputDecoration(
-                                    hintText: _destination == CaptureDestination.story ? 'Add text to story…' : 'Caption…',
-                                    hintStyle: EchoTypography.body(color: EchoColors.canvas.withValues(alpha: 0.45)),
+                                    hintText: _destination == CaptureDestination.story
+                                        ? 'Write something for your story…'
+                                        : 'Write a caption…',
+                                    hintStyle: EchoTypography.body(color: EchoColors.mute),
                                     border: InputBorder.none,
                                     isDense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                  maxLines: 2,
+                                  maxLines: 3,
+                                  minLines: 2,
+                                  textCapitalization: TextCapitalization.sentences,
                                 ),
                                 if (_destination == CaptureDestination.feed) ...[
-                                  Divider(color: EchoColors.canvas.withValues(alpha: 0.1), height: 16),
+                                  Divider(color: EchoColors.line, height: 20),
+                                  EchoText(
+                                    'Mood',
+                                    variant: EchoTextVariant.label,
+                                    color: EchoColors.mute,
+                                  ),
+                                  const SizedBox(height: EchoSpacing.xs),
                                   TextField(
                                     controller: _mood,
-                                    style: EchoTypography.body(color: EchoColors.canvas),
+                                    style: EchoTypography.body(color: EchoColors.ink),
                                     decoration: InputDecoration(
-                                      hintText: 'Mood (optional)',
-                                      hintStyle: EchoTypography.body(color: EchoColors.canvas.withValues(alpha: 0.45)),
+                                      hintText: 'How are you feeling? (optional)',
+                                      hintStyle: EchoTypography.body(color: EchoColors.mute),
                                       border: InputBorder.none,
                                       isDense: true,
+                                      contentPadding: EdgeInsets.zero,
                                     ),
+                                    textCapitalization: TextCapitalization.sentences,
                                   ),
                                 ],
                               ],
@@ -273,14 +291,9 @@ class _CapturePageState extends State<CapturePage> {
                         Padding(
                           padding: EdgeInsets.fromLTRB(EchoSpacing.screenH, 0, EchoSpacing.screenH, EchoSpacing.md + MediaQuery.paddingOf(context).bottom),
                           child: EchoButton(
-                            label: uploading
-                                ? 'Sharing…'
-                                : _destination == CaptureDestination.story
-                                    ? 'Add to story'
-                                    : 'Post to feed',
-                            loading: uploading,
+                            label: _destination == CaptureDestination.story ? 'Add to story' : 'Post to feed',
                             icon: _destination == CaptureDestination.story ? LucideIcons.circle : LucideIcons.send,
-                            onPressed: uploading || mediaType == null
+                            onPressed: mediaType == null
                                 ? null
                                 : () => context.read<CaptureBloc>().add(
                                       CaptureSubmitRequested(

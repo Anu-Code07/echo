@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../config/app_assets.dart';
 import '../motion/echo_motion.dart';
 import '../theme/echo_colors.dart';
 import '../theme/echo_spacing.dart';
 import '../theme/echo_typography.dart';
+import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import 'echo_brand_name.dart';
 
 enum MascotVariant { icon, hero, splash }
@@ -93,7 +98,7 @@ enum LogoSize { sm, md, lg }
 
 enum LogoTone { dark, light }
 
-/// Premium launch screen — minimal motion, rich depth, no gimmicks.
+/// Full-bleed branded splash — holds for 1s then routes by auth.
 class BrandSplash extends StatefulWidget {
   const BrandSplash({super.key, this.subtitle = 'Your life, remembered.'});
 
@@ -104,6 +109,9 @@ class BrandSplash extends StatefulWidget {
 }
 
 class _BrandSplashState extends State<BrandSplash> {
+  static const _hold = Duration(seconds: 1);
+  static const _splashNavy = Color(0xFF050A2E);
+
   @override
   void initState() {
     super.initState();
@@ -111,148 +119,74 @@ class _BrandSplashState extends State<BrandSplash> {
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
-        systemNavigationBarColor: EchoColors.heroDeep,
+        systemNavigationBarColor: _splashNavy,
         systemNavigationBarIconBrightness: Brightness.light,
       ),
     );
+    unawaited(_holdThenContinue());
+  }
+
+  Future<void> _holdThenContinue() async {
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+
+    await Future.wait([
+      Future<void>.delayed(_hold),
+      _waitForAuthReady(),
+    ]);
+    if (!mounted) return;
+
+    final auth = context.read<AuthBloc>().state;
+    if (auth is AuthAuthenticated) {
+      context.go('/today');
+    } else {
+      context.go('/onboarding');
+    }
+  }
+
+  Future<void> _waitForAuthReady() async {
+    final bloc = context.read<AuthBloc>();
+    if (bloc.state is! AuthInitial && bloc.state is! AuthLoading) return;
+
+    await bloc.stream
+        .firstWhere((s) => s is! AuthInitial && s is! AuthLoading)
+        .timeout(const Duration(seconds: 8), onTimeout: () => bloc.state);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: EchoColors.heroDeep,
+      backgroundColor: _splashNavy,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment(-0.2, -1),
-                end: Alignment(0.6, 1.2),
-                colors: [
-                  Color(0xFF4F46E5),
-                  Color(0xFF3730A3),
-                  Color(0xFF1E1B4B),
-                ],
-                stops: [0.0, 0.45, 1.0],
-              ),
-            ),
-          ),
-          Positioned(
-            top: -80,
-            right: -40,
-            child: Container(
-              width: 220,
-              height: 220,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: EchoColors.heroLight.withValues(alpha: 0.12),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -60,
-            left: -30,
-            child: Container(
-              width: 180,
-              height: 180,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: EchoColors.fab.withValues(alpha: 0.1),
-              ),
-            ),
-          ),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: EchoSpacing.xxxl),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _MascotFrame()
-                      .animate()
-                      .fadeIn(duration: 500.ms, curve: EchoMotion.smooth)
-                      .scale(
-                        begin: const Offset(0.94, 0.94),
-                        end: const Offset(1, 1),
-                        duration: 600.ms,
-                        curve: EchoMotion.spring,
-                      ),
-                  const SizedBox(height: EchoSpacing.xxl),
-                  const EchoBrandName(size: BrandNameSize.hero, color: EchoColors.canvas)
-                      .animate()
-                      .fadeIn(delay: 200.ms, duration: 450.ms),
-                  const SizedBox(height: EchoSpacing.sm),
-                  Text(
-                    widget.subtitle,
-                    textAlign: TextAlign.center,
-                    style: EchoTypography.body(
-                      color: EchoColors.canvas.withValues(alpha: 0.62),
-                    ).copyWith(
-                      fontSize: 15,
-                      letterSpacing: 0.3,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ).animate().fadeIn(delay: 320.ms, duration: 450.ms),
-                ],
-              ),
-            ),
-          ),
+          Image.asset(
+            AppAssets.splashArt,
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            filterQuality: FilterQuality.high,
+          ).animate().fadeIn(duration: 280.ms, curve: EchoMotion.smooth),
           Positioned(
             left: 0,
             right: 0,
-            bottom: 48,
-            child: Center(
-              child: SizedBox(
-                width: 28,
-                height: 28,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: EchoColors.canvas.withValues(alpha: 0.35),
-                ),
-              ).animate(onPlay: (c) => c.repeat()).fadeIn(delay: 500.ms, duration: 400.ms),
+            top: MediaQuery.paddingOf(context).top + EchoSpacing.xl,
+            child: Column(
+              children: [
+                EchoBrandName(size: BrandNameSize.hero, color: EchoColors.canvas)
+                    .animate()
+                    .fadeIn(delay: 120.ms, duration: 400.ms),
+                const SizedBox(height: EchoSpacing.xs),
+                Text(
+                  widget.subtitle,
+                  textAlign: TextAlign.center,
+                  style: EchoTypography.caption(
+                    color: EchoColors.canvas.withValues(alpha: 0.7),
+                  ).copyWith(letterSpacing: 0.4, fontSize: 14),
+                ).animate().fadeIn(delay: 200.ms, duration: 400.ms),
+              ],
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _MascotFrame extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(36),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.28),
-            blurRadius: 40,
-            offset: const Offset(0, 18),
-          ),
-          BoxShadow(
-            color: EchoColors.heroLight.withValues(alpha: 0.15),
-            blurRadius: 24,
-            spreadRadius: -4,
-          ),
-        ],
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(32),
-          border: Border.all(color: EchoColors.canvas.withValues(alpha: 0.08), width: 1),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              EchoColors.heroDark.withValues(alpha: 0.6),
-              EchoColors.heroDeep.withValues(alpha: 0.9),
-            ],
-          ),
-        ),
-        child: const EchoMascot(variant: MascotVariant.icon, size: 120, rounded: true),
       ),
     );
   }

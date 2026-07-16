@@ -65,8 +65,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       await _repository.signInWithGoogle();
       if (_repository.isAuthenticated) {
         emit(const AuthAuthenticated());
+        return;
       }
-      // Browser opened — stay on AuthLoading until deep-link callback sets session.
+      // Browser opened for OAuth — leave loading so UI isn't stuck if callback fails.
+      emit(const AuthUnauthenticated());
     } catch (error) {
       emit(AuthFailure(friendlySupabaseError(error)));
     }

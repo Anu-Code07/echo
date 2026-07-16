@@ -11,6 +11,30 @@ final class FeedLoadRequested extends FeedEvent {
   const FeedLoadRequested();
 }
 
+final class FeedOptimisticPostAdded extends FeedEvent {
+  const FeedOptimisticPostAdded(this.post);
+
+  final PostEntity post;
+
+  @override
+  List<Object?> get props => [post];
+}
+
+final class FeedOptimisticPostResolved extends FeedEvent {
+  const FeedOptimisticPostResolved({
+    required this.localId,
+    this.post,
+    this.errorMessage,
+  });
+
+  final String localId;
+  final PostEntity? post;
+  final String? errorMessage;
+
+  @override
+  List<Object?> get props => [localId, post, errorMessage];
+}
+
 final class FeedReactionAdded extends FeedEvent {
   const FeedReactionAdded({required this.postId, required this.emoji});
 

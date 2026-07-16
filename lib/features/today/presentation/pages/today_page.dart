@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/config/app_assets.dart';
 import '../../../../core/motion/echo_motion.dart';
@@ -92,8 +92,7 @@ class _TodayPageState extends State<TodayPage> {
               const _TodayBackdrop(),
               SafeArea(
                 child:
-
-                return AnimationLimiter(
+                 AnimationLimiter(
                   child: CustomScrollView(
                     slivers: [
                     SliverToBoxAdapter(

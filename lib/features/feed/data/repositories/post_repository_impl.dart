@@ -282,26 +282,32 @@ class _MediaPayload {
         ? 'image/png'
         : lower.endsWith('.webp')
             ? 'image/webp'
-            : lower.endsWith('.heic') || lower.endsWith('.heif')
-                ? 'image/jpeg'
-                : lower.endsWith('.mp4') || lower.endsWith('.mov')
-                    ? 'video/mp4'
-                    : lower.endsWith('.m4a') || lower.endsWith('.aac')
-                        ? 'audio/mp4'
-                        : fallbackMime;
+            : lower.endsWith('.heic')
+                ? 'image/heic'
+                : lower.endsWith('.heif')
+                    ? 'image/heif'
+                    : lower.endsWith('.mov')
+                        ? 'video/quicktime'
+                        : lower.endsWith('.mp4')
+                            ? 'video/mp4'
+                            : lower.endsWith('.m4a') || lower.endsWith('.aac')
+                                ? 'audio/mp4'
+                                : fallbackMime;
     final ext = lower.endsWith('.png')
         ? 'png'
         : lower.endsWith('.webp')
             ? 'webp'
-            : lower.endsWith('.heic') || lower.endsWith('.heif')
-                ? 'jpg'
-                : lower.endsWith('.mov')
-                    ? 'mp4'
-                    : lower.endsWith('.mp4')
-                        ? 'mp4'
-                        : lower.endsWith('.m4a')
-                            ? 'm4a'
-                            : fallbackExt;
+            : lower.endsWith('.heic')
+                ? 'heic'
+                : lower.endsWith('.heif')
+                    ? 'heif'
+                    : lower.endsWith('.mov')
+                        ? 'mov'
+                        : lower.endsWith('.mp4')
+                            ? 'mp4'
+                            : lower.endsWith('.m4a')
+                                ? 'm4a'
+                                : fallbackExt;
     return _MediaPayload(bytes: file.readAsBytesSync(), mime: mime, extension: ext);
   }
 

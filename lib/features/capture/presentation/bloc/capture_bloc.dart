@@ -58,7 +58,48 @@ class CaptureBloc extends Bloc<CaptureEvent, CaptureState> {
   }
 
   Future<void> _onSubmit(CaptureSubmitRequested event, Emitter<CaptureState> emit) async {
-    emit(CaptureUploading(path: event.mediaPath, mediaType: event.mediaType, destination: event.destination));
+    final localId = 'local_${DateTime.now().millisecondsSinceEpoch}';
+    final now = DateTime.now();
+
+    // Optimistic: feel instant — navigate immediately, upload in background.
+    if (event.destination == CaptureDestination.story) {
+      final optimisticStory = StoryEntity(
+        id: localId,
+        authorId: 'me',
+        authorName: 'You',
+        type: _typeString(event.mediaType),
+        mediaUrl: event.mediaPath,
+        caption: event.caption,
+        createdAt: now,
+        expiresAt: now.add(const Duration(hours: 24)),
+      );
+      emit(CaptureSuccess(
+        destination: CaptureDestination.story,
+        story: optimisticStory,
+        optimistic: true,
+        localMediaPath: event.mediaPath,
+      ));
+    } else {
+      final optimisticPost = PostEntity(
+        id: localId,
+        authorId: 'me',
+        authorName: 'You',
+        caption: event.caption,
+        mood: event.mood,
+        locationName: event.locationName,
+        type: _typeString(event.mediaType),
+        mediaUrl: event.mediaPath,
+        createdAt: now,
+        expiresAt: now.add(const Duration(hours: 24)),
+      );
+      emit(CaptureSuccess(
+        destination: CaptureDestination.feed,
+        post: optimisticPost,
+        optimistic: true,
+        localMediaPath: event.mediaPath,
+      ));
+    }
+
     try {
       if (event.destination == CaptureDestination.story) {
         final story = await _repository.uploadAndCreateStory(
@@ -66,7 +107,11 @@ class CaptureBloc extends Bloc<CaptureEvent, CaptureState> {
           mediaType: event.mediaType,
           caption: event.caption,
         );
-        emit(CaptureSuccess(destination: CaptureDestination.story, story: story));
+        emit(CaptureUploadSettled(
+          destination: CaptureDestination.story,
+          localId: localId,
+          story: story,
+        ));
         return;
       }
 
@@ -80,13 +125,25 @@ class CaptureBloc extends Bloc<CaptureEvent, CaptureState> {
         longitude: event.longitude,
         circleIds: event.circleIds,
       );
-      emit(CaptureSuccess(destination: CaptureDestination.feed, post: post));
-    } catch (error) {
-      emit(CaptureFailure(
-        message: friendlyCaptureError(error),
-        path: event.mediaPath,
-        mediaType: event.mediaType,
+      emit(CaptureUploadSettled(
+        destination: CaptureDestination.feed,
+        localId: localId,
+        post: post,
+      ));
+    } catch (error, stackTrace) {
+      // ignore: avoid_print
+      print('CaptureSubmit failed: $error\n$stackTrace');
+      emit(CaptureUploadSettled(
+        destination: event.destination,
+        localId: localId,
+        errorMessage: friendlyCaptureError(error),
       ));
     }
   }
+
+  String _typeString(CaptureMediaType mediaType) => switch (mediaType) {
+        CaptureMediaType.photo => 'photo',
+        CaptureMediaType.video => 'video',
+        CaptureMediaType.voice => 'voice',
+      };
 }

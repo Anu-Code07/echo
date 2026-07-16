@@ -179,21 +179,29 @@ class _StoryMedia {
     final mime = type == 'voice'
         ? 'audio/mp4'
         : type == 'video'
-            ? 'video/mp4'
+            ? (lower.endsWith('.mov') ? 'video/quicktime' : 'video/mp4')
             : lower.endsWith('.png')
                 ? 'image/png'
                 : lower.endsWith('.webp')
                     ? 'image/webp'
-                    : 'image/jpeg';
+                    : lower.endsWith('.heic')
+                        ? 'image/heic'
+                        : lower.endsWith('.heif')
+                            ? 'image/heif'
+                            : 'image/jpeg';
     final ext = type == 'voice'
         ? 'm4a'
         : type == 'video'
-            ? 'mp4'
+            ? (lower.endsWith('.mov') ? 'mov' : 'mp4')
             : lower.endsWith('.png')
                 ? 'png'
                 : lower.endsWith('.webp')
                     ? 'webp'
-                    : 'jpg';
+                    : lower.endsWith('.heic')
+                        ? 'heic'
+                        : lower.endsWith('.heif')
+                            ? 'heif'
+                            : 'jpg';
     return _StoryMedia(bytes: file.readAsBytesSync(), mime: mime, extension: ext);
   }
 

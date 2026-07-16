@@ -5,6 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/config/env.dart';
+import 'core/theme/echo_colors.dart';
+import 'core/theme/echo_typography.dart';
+import 'features/ai/data/repositories/ai_repository_impl.dart';
 import 'features/auth/data/repositories/auth_repository_impl.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/capture/data/repositories/capture_repository_impl.dart';
@@ -40,63 +43,94 @@ Future<void> main() async {
 
   final client = Env.isConfigured ? Supabase.instance.client : null;
 
+  if (client == null) {
+    runApp(const _SetupRequiredApp());
+    return;
+  }
+
   runApp(
     MultiRepositoryProvider(
       providers: [
-        if (client != null) RepositoryProvider<AuthRepositoryImpl>(create: (_) => AuthRepositoryImpl(client)),
-        if (client != null) RepositoryProvider<ProfileRepositoryImpl>(create: (_) => ProfileRepositoryImpl(client)),
-        if (client != null) RepositoryProvider<PostRepositoryImpl>(create: (_) => PostRepositoryImpl(client)),
-        if (client != null) RepositoryProvider<StoryRepositoryImpl>(create: (_) => StoryRepositoryImpl(client)),
-        if (client != null) RepositoryProvider<ConnectionRepositoryImpl>(create: (_) => ConnectionRepositoryImpl(client)),
-        if (client != null) RepositoryProvider<ConnectionRepository>(create: (ctx) => ctx.read<ConnectionRepositoryImpl>()),
-        if (client != null) RepositoryProvider<CircleRepositoryImpl>(create: (_) => CircleRepositoryImpl(client)),
-        if (client != null) RepositoryProvider<MemoryRepositoryImpl>(create: (_) => MemoryRepositoryImpl(client)),
-        if (client != null) RepositoryProvider<MapRepositoryImpl>(create: (_) => MapRepositoryImpl(client)),
-        if (client != null)
-          RepositoryProvider<CaptureRepositoryImpl>(
-            create: (ctx) => CaptureRepositoryImpl(
-              ctx.read<PostRepositoryImpl>(),
-              ctx.read<StoryRepositoryImpl>(),
-            ),
+        RepositoryProvider<AuthRepositoryImpl>(create: (_) => AuthRepositoryImpl(client)),
+        RepositoryProvider<ProfileRepositoryImpl>(create: (_) => ProfileRepositoryImpl(client)),
+        RepositoryProvider<PostRepositoryImpl>(create: (_) => PostRepositoryImpl(client)),
+        RepositoryProvider<StoryRepositoryImpl>(create: (_) => StoryRepositoryImpl(client)),
+        RepositoryProvider<ConnectionRepositoryImpl>(create: (_) => ConnectionRepositoryImpl(client)),
+        RepositoryProvider<ConnectionRepository>(create: (ctx) => ctx.read<ConnectionRepositoryImpl>()),
+        RepositoryProvider<CircleRepositoryImpl>(create: (_) => CircleRepositoryImpl(client)),
+        RepositoryProvider<MemoryRepositoryImpl>(create: (_) => MemoryRepositoryImpl(client)),
+        RepositoryProvider<MapRepositoryImpl>(create: (_) => MapRepositoryImpl(client)),
+        RepositoryProvider<AiRepositoryImpl>(create: (_) => AiRepositoryImpl(client)),
+        RepositoryProvider<CaptureRepositoryImpl>(
+          create: (ctx) => CaptureRepositoryImpl(
+            ctx.read<PostRepositoryImpl>(),
+            ctx.read<StoryRepositoryImpl>(),
           ),
+        ),
       ],
       child: MultiBlocProvider(
         providers: [
-          if (client != null)
-            BlocProvider(
-              create: (ctx) => AuthBloc(ctx.read<AuthRepositoryImpl>())..add(const AuthStarted()),
-            ),
-          if (client != null)
-            BlocProvider(
-              create: (ctx) => ProfileBloc(ctx.read<ProfileRepositoryImpl>())..add(const ProfileLoadRequested()),
-            ),
-          if (client != null)
-            BlocProvider(
-              create: (ctx) => StoryBloc(ctx.read<StoryRepositoryImpl>())..add(const StoryLoadRequested()),
-            ),
-          if (client != null)
-            BlocProvider(
-              create: (ctx) => ConnectionBloc(ctx.read<ConnectionRepositoryImpl>())..add(const ConnectionLoadRequested()),
-            ),
-          if (client != null)
-            BlocProvider(
-              create: (ctx) => FeedBloc(ctx.read<PostRepositoryImpl>(), ctx.read<CircleRepositoryImpl>()),
-            ),
-          if (client != null)
-            BlocProvider(
-              create: (ctx) => MemoryBloc(ctx.read<MemoryRepositoryImpl>()),
-            ),
-          if (client != null)
-            BlocProvider(
-              create: (ctx) => MapBloc(ctx.read<MapRepositoryImpl>()),
-            ),
-          if (client != null)
-            BlocProvider(
-              create: (ctx) => CaptureBloc(ctx.read<CaptureRepositoryImpl>()),
-            ),
+          BlocProvider(
+            create: (ctx) => AuthBloc(ctx.read<AuthRepositoryImpl>())..add(const AuthStarted()),
+          ),
+          BlocProvider(
+            create: (ctx) => ProfileBloc(ctx.read<ProfileRepositoryImpl>()),
+          ),
+          BlocProvider(
+            create: (ctx) => StoryBloc(ctx.read<StoryRepositoryImpl>()),
+          ),
+          BlocProvider(
+            create: (ctx) => ConnectionBloc(ctx.read<ConnectionRepositoryImpl>())..add(const ConnectionLoadRequested()),
+          ),
+          BlocProvider(
+            create: (ctx) => FeedBloc(ctx.read<PostRepositoryImpl>(), ctx.read<CircleRepositoryImpl>()),
+          ),
+          BlocProvider(
+            create: (ctx) => MemoryBloc(ctx.read<MemoryRepositoryImpl>()),
+          ),
+          BlocProvider(
+            create: (ctx) => MapBloc(ctx.read<MapRepositoryImpl>()),
+          ),
+          BlocProvider(
+            create: (ctx) => CaptureBloc(ctx.read<CaptureRepositoryImpl>()),
+          ),
         ],
         child: const EchoApp(),
       ),
     ),
   );
+}
+
+class _SetupRequiredApp extends StatelessWidget {
+  const _SetupRequiredApp();
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        backgroundColor: EchoColors.heroDeep,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Echo needs configuration',
+                  style: EchoTypography.title(color: EchoColors.canvas),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Add your Supabase URL and publishable key to .env, then rebuild.',
+                  style: EchoTypography.body(color: EchoColors.canvas.withValues(alpha: 0.75)),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

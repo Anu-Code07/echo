@@ -30,20 +30,21 @@ class AppRouter {
     refreshListenable: _AuthRefresh(_authBloc),
     redirect: (context, state) {
       final auth = _authBloc.state;
-      final onSplash = state.matchedLocation == '/';
-      final onAuth = state.matchedLocation.startsWith('/onboarding') || state.matchedLocation.startsWith('/sign-in');
+      final location = state.matchedLocation;
+      final onSplash = location == '/';
+      final onAuth = location.startsWith('/onboarding') || location.startsWith('/sign-in');
 
       if (auth is AuthInitial || auth is AuthLoading) {
         if (onSplash || onAuth) return null;
         return '/';
       }
       if (auth is AuthUnauthenticated || auth is AuthFailure) {
-        if (onSplash) return '/onboarding';
-        if (onAuth) return null;
+        if (onSplash || onAuth) return null;
         return '/onboarding';
       }
       if (auth is AuthAuthenticated) {
-        if (onSplash || onAuth) return '/today';
+        if (onSplash) return null;
+        if (onAuth) return '/today';
       }
       return null;
     },

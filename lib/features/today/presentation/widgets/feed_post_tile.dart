@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/motion/echo_motion.dart';
 import '../../../../core/theme/echo_colors.dart';
@@ -9,6 +9,7 @@ import '../../../../core/theme/echo_shadows.dart';
 import '../../../../core/theme/echo_typography.dart';
 import '../../../../core/widgets/brand_widgets.dart';
 import '../../../../core/widgets/echo_blobs.dart';
+import '../../../../core/widgets/echo_media_image.dart';
 import '../../../feed/domain/entities/post_entity.dart';
 import '../../../feed/presentation/bloc/feed_bloc.dart';
 
@@ -170,11 +171,10 @@ class _PinMedia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (post.mediaUrl != null) {
-      return Image.network(
+      return EchoMediaImage(
         post.mediaUrl!,
         width: double.infinity,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _PinPlaceholder(type: post.type, accent: accent),
       );
     }
     return _PinPlaceholder(type: post.type, accent: accent);

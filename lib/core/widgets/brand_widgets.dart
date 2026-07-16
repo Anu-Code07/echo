@@ -130,18 +130,25 @@ class _BrandSplashState extends State<BrandSplash> {
     await Future<void>.delayed(Duration.zero);
     if (!mounted) return;
 
-    await Future.wait([
-      Future<void>.delayed(_hold),
-      _waitForAuthReady(),
-    ]);
+    try {
+      await Future.wait([
+        Future<void>.delayed(_hold),
+        _waitForAuthReady(),
+      ]).timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // Never block launch on auth/splash timing.
+    }
     if (!mounted) return;
+    _continueFromSplash();
+  }
 
+  void _continueFromSplash() {
     final auth = context.read<AuthBloc>().state;
     if (auth is AuthAuthenticated) {
       context.go('/today');
-    } else {
-      context.go('/onboarding');
+      return;
     }
+    context.go('/onboarding');
   }
 
   Future<void> _waitForAuthReady() async {
@@ -165,6 +172,7 @@ class _BrandSplashState extends State<BrandSplash> {
             fit: BoxFit.cover,
             alignment: Alignment.center,
             filterQuality: FilterQuality.high,
+            errorBuilder: (_, __, ___) => const SizedBox.expand(),
           ).animate().fadeIn(duration: 280.ms, curve: EchoMotion.smooth),
           Positioned(
             left: 0,

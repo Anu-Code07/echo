@@ -11,33 +11,21 @@ import 'features/feed/presentation/bloc/profile_bloc.dart';
 import 'features/stories/presentation/bloc/story_bloc.dart';
 
 class EchoApp extends StatefulWidget {
-  const EchoApp({super.key});
+  const EchoApp({super.key, required this.authBloc});
+
+  final AuthBloc authBloc;
 
   @override
   State<EchoApp> createState() => _EchoAppState();
 }
 
 class _EchoAppState extends State<EchoApp> {
-  AppRouter? _router;
+  late final AppRouter _router = AppRouter(widget.authBloc);
   final _scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _router ??= AppRouter(context.read<AuthBloc>());
-  }
 
   @override
   Widget build(BuildContext context) {
     final router = _router;
-    if (router == null) {
-      return const MaterialApp(
-        home: Scaffold(
-          backgroundColor: Color(0xFF050A2E),
-          body: Center(child: CircularProgressIndicator(color: Colors.white54)),
-        ),
-      );
-    }
 
     return MultiBlocListener(
       listeners: [

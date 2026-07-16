@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 
+import '../../../../core/motion/echo_motion.dart';
 import '../../../../core/theme/echo_colors.dart';
+import '../../../../core/theme/echo_radii.dart';
+import '../../../../core/theme/echo_shadows.dart';
 import '../../../../core/theme/echo_spacing.dart';
+import '../../../../core/theme/echo_typography.dart';
 import '../../../../core/widgets/echo_brand_name.dart';
 import '../../../../core/widgets/echo_card.dart';
 import '../../../../core/widgets/echo_skeleton.dart';
@@ -49,6 +54,17 @@ class _MemoriesPageState extends State<MemoriesPage> {
                         const SizedBox(height: EchoSpacing.xs),
                         const EchoText('Memories', variant: EchoTextVariant.display),
                         const EchoText('Your life, grouped into chapters.', variant: EchoTextVariant.body),
+                        const SizedBox(height: EchoSpacing.md),
+                        _WrappedEntryCard(
+                          onMonthly: () {
+                            EchoMotion.tap();
+                            context.push('/wrapped?period=monthly');
+                          },
+                          onWeekly: () {
+                            EchoMotion.tap();
+                            context.push('/wrapped?period=weekly');
+                          },
+                        ).animate().fadeIn(delay: 120.ms).slideY(begin: 0.05, end: 0),
                       ],
                     ),
                   ),
@@ -187,6 +203,88 @@ class _MemoriesPageState extends State<MemoriesPage> {
           },
           childCount: sections.length,
         ),
+      ),
+    );
+  }
+}
+
+class _WrappedEntryCard extends StatelessWidget {
+  const _WrappedEntryCard({
+    required this.onMonthly,
+    required this.onWeekly,
+  });
+
+  final VoidCallback onMonthly;
+  final VoidCallback onWeekly;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(EchoRadii.hero),
+        gradient: LinearGradient(
+          colors: [EchoColors.hero, EchoColors.pink.withValues(alpha: 0.85)],
+        ),
+        boxShadow: EchoShadows.float,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(LucideIcons.sparkles, color: EchoColors.canvas, size: 22),
+              const SizedBox(width: 8),
+              Text('Echo Wrapped', style: EchoTypography.title(color: EchoColors.canvas)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Stats from your moments — no AI, just your data.',
+            style: EchoTypography.caption(color: EchoColors.canvas.withValues(alpha: 0.8)),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: EchoPressable(
+                  onTap: onMonthly,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      color: EchoColors.canvas,
+                      borderRadius: BorderRadius.circular(EchoRadii.pill),
+                    ),
+                    child: Text(
+                      'Monthly',
+                      textAlign: TextAlign.center,
+                      style: EchoTypography.body(color: EchoColors.hero).copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: EchoPressable(
+                  onTap: onWeekly,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      color: EchoColors.canvas.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(EchoRadii.pill),
+                      border: Border.all(color: EchoColors.canvas.withValues(alpha: 0.35)),
+                    ),
+                    child: Text(
+                      'This week',
+                      textAlign: TextAlign.center,
+                      style: EchoTypography.body(color: EchoColors.canvas).copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

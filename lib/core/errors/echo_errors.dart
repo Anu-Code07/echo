@@ -26,11 +26,17 @@ String friendlySupabaseError(Object error) {
     if (error.code == '23503') {
       return 'Your profile is not ready yet. Sign out, sign in again, then try sharing.';
     }
+    if (error.code == '23505' || error.message.toLowerCase().contains('duplicate key')) {
+      return 'You already reacted with that emoji.';
+    }
     return error.message.isNotEmpty ? error.message : 'Could not save to Echo. Please try again.';
   }
 
   if (error is StorageException) {
     final message = error.message.trim();
+    if (message.toLowerCase().contains('bucket') && message.toLowerCase().contains('not found')) {
+      return 'Storage is not set up yet. Run migration 008 in Supabase SQL Editor, then try again.';
+    }
     if (message.toLowerCase().contains('mime') || message.toLowerCase().contains('not allowed')) {
       return 'This file type is not supported. Try a photo or MP4 video.';
     }

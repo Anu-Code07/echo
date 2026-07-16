@@ -137,7 +137,10 @@ class _MapPageState extends State<MapPage> {
                             children: [
                               EchoText('$count memory pins', variant: EchoTextVariant.title),
                               const SizedBox(height: 4),
-                              const EchoText('Memories with location appear on your world map.', variant: EchoTextVariant.body),
+                              const EchoText(
+                                'Feed posts with location show here. Allow location when prompted.',
+                                variant: EchoTextVariant.body,
+                              ),
                             ],
                           );
                         },

@@ -24,8 +24,7 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
 
   Future<void> _onLoad(FeedLoadRequested event, Emitter<FeedState> emit) async {
     final previous = state;
-    // Keep cached feed visible while refreshing.
-    if (previous is! FeedLoaded && previous is! FeedEmpty) {
+    if (event.force || (previous is! FeedLoaded && previous is! FeedEmpty)) {
       emit(const FeedLoading());
     }
 
@@ -54,11 +53,11 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
       }
       emit(FeedLoaded(myPosts: mergedMine, friendsPosts: friendsPosts, circles: circles));
     } catch (error) {
-      if (previous is FeedLoaded) {
-        // Soft-fail: keep cache.
+      if (event.force || previous is! FeedLoaded) {
+        emit(FeedFailure(friendlySupabaseError(error)));
         return;
       }
-      emit(FeedFailure(friendlySupabaseError(error)));
+      // Soft-fail background refresh: keep cache.
     }
   }
 
@@ -126,6 +125,6 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     } catch (_) {
       // Housekeeping should never block the feed.
     }
-    add(const FeedLoadRequested());
+    add(const FeedLoadRequested(force: true));
   }
 }

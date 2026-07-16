@@ -113,6 +113,7 @@ class _CapturePageState extends State<CapturePage> {
       },
       child: Scaffold(
         backgroundColor: EchoColors.heroDeep,
+        resizeToAvoidBottomInset: true,
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -135,8 +136,16 @@ class _CapturePageState extends State<CapturePage> {
                   final picking = state is CapturePicking;
                   final recording = state is CaptureRecording;
                   final error = state is CaptureFailure ? state.message : null;
+                  final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+                  final previewHeight = mediaPath == null
+                      ? 0.0
+                      : keyboardInset > 0
+                          ? MediaQuery.sizeOf(context).height * 0.24
+                          : MediaQuery.sizeOf(context).height * 0.32;
 
-                  return Column(
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: keyboardInset),
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Padding(
@@ -155,7 +164,7 @@ class _CapturePageState extends State<CapturePage> {
                                         style: EchoTypography.caption(color: EchoColors.canvas.withValues(alpha: 0.6)),
                                       ),
                                       Text(
-                                        'Snap your moment',
+                                        mediaPath != null ? 'Share' : 'Snap your moment',
                                         style: EchoTypography.title(color: EchoColors.canvas),
                                       ),
                                     ],
@@ -190,9 +199,93 @@ class _CapturePageState extends State<CapturePage> {
                                   onModeChanged: (mode) => setState(() => _selectedMode = mode),
                                   onShutter: _triggerCapture,
                                 )
-                              : ClipRRect(
-                                  borderRadius: BorderRadius.circular(EchoRadii.hero),
-                                  child: _MediaPreview(path: mediaPath, mediaType: mediaType!),
+                              : SingleChildScrollView(
+                                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                                  padding: const EdgeInsets.only(bottom: EchoSpacing.md),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      SizedBox(
+                                        height: previewHeight,
+                                        child: Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            ClipRRect(
+                                              borderRadius: BorderRadius.circular(EchoRadii.hero),
+                                              child: _MediaPreview(path: mediaPath, mediaType: mediaType!),
+                                            ),
+                                            Positioned(
+                                              left: EchoSpacing.sm,
+                                              right: EchoSpacing.sm,
+                                              bottom: EchoSpacing.sm,
+                                              child: _DestinationPicker(
+                                                value: _destination,
+                                                onChanged: (d) => setState(() => _destination = d),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: EchoSpacing.md),
+                                      _ShareTextField(
+                                        controller: _caption,
+                                        label: _destination == CaptureDestination.story ? 'Story text' : 'Caption',
+                                        hint: _destination == CaptureDestination.story
+                                            ? 'Write something for your story…'
+                                            : 'Write a caption…',
+                                        minLines: 2,
+                                      ),
+                                      if (_destination == CaptureDestination.feed) ...[
+                                        const SizedBox(height: EchoSpacing.sm),
+                                        _ShareTextField(
+                                          controller: _mood,
+                                          label: 'Mood',
+                                          hint: 'How are you feeling? (optional)',
+                                          minLines: 1,
+                                        ),
+                                        const SizedBox(height: EchoSpacing.sm),
+                                        Text(
+                                          'Share with',
+                                          style: EchoTypography.label(color: EchoColors.canvas.withValues(alpha: 0.7)),
+                                        ),
+                                        const SizedBox(height: EchoSpacing.xs),
+                                        _CirclePicker(
+                                          selected: _selectedCircles,
+                                          onChanged: (id, selected) => setState(() {
+                                            if (selected) {
+                                              _selectedCircles.add(id);
+                                            } else {
+                                              _selectedCircles.remove(id);
+                                            }
+                                          }),
+                                        ),
+                                      ],
+                                      const SizedBox(height: EchoSpacing.md),
+                                      EchoButton(
+                                        label: _destination == CaptureDestination.story ? 'Add to story' : 'Post to feed',
+                                        icon: _destination == CaptureDestination.story ? LucideIcons.circle : LucideIcons.send,
+                                        onPressed: () {
+                                          FocusScope.of(context).unfocus();
+                                          context.read<CaptureBloc>().add(
+                                                CaptureSubmitRequested(
+                                                  mediaPath: mediaPath,
+                                                  mediaType: mediaType,
+                                                        destination: _destination,
+                                                        caption: _caption.text.trim(),
+                                                        mood: _destination == CaptureDestination.feed &&
+                                                                _mood.text.trim().isNotEmpty
+                                                            ? _mood.text.trim()
+                                                            : null,
+                                                        circleIds: _destination == CaptureDestination.feed &&
+                                                                _selectedCircles.isNotEmpty
+                                                            ? _selectedCircles.toList()
+                                                            : null,
+                                                      ),
+                                                    );
+                                              },
+                                      ),
+                                    ],
+                                  ),
                                 ),
                         ),
                       ),
@@ -208,110 +301,7 @@ class _CapturePageState extends State<CapturePage> {
                             child: EchoText(error, variant: EchoTextVariant.caption, color: EchoColors.canvas, textAlign: TextAlign.center),
                           ),
                         ),
-                      if (mediaPath != null) ...[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.md, EchoSpacing.screenH, 0),
-                          child: _DestinationPicker(
-                            value: _destination,
-                            onChanged: (d) => setState(() => _destination = d),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.sm, EchoSpacing.screenH, 0),
-                          child: Container(
-                            padding: const EdgeInsets.all(EchoSpacing.md),
-                            decoration: BoxDecoration(
-                              color: EchoColors.canvas,
-                              borderRadius: BorderRadius.circular(EchoRadii.lg),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                EchoText(
-                                  _destination == CaptureDestination.story ? 'Story text' : 'Caption',
-                                  variant: EchoTextVariant.label,
-                                  color: EchoColors.mute,
-                                ),
-                                const SizedBox(height: EchoSpacing.xs),
-                                TextField(
-                                  controller: _caption,
-                                  style: EchoTypography.body(color: EchoColors.ink),
-                                  decoration: InputDecoration(
-                                    hintText: _destination == CaptureDestination.story
-                                        ? 'Write something for your story…'
-                                        : 'Write a caption…',
-                                    hintStyle: EchoTypography.body(color: EchoColors.mute),
-                                    border: InputBorder.none,
-                                    isDense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                  maxLines: 3,
-                                  minLines: 2,
-                                  textCapitalization: TextCapitalization.sentences,
-                                ),
-                                if (_destination == CaptureDestination.feed) ...[
-                                  Divider(color: EchoColors.line, height: 20),
-                                  EchoText(
-                                    'Mood',
-                                    variant: EchoTextVariant.label,
-                                    color: EchoColors.mute,
-                                  ),
-                                  const SizedBox(height: EchoSpacing.xs),
-                                  TextField(
-                                    controller: _mood,
-                                    style: EchoTypography.body(color: EchoColors.ink),
-                                    decoration: InputDecoration(
-                                      hintText: 'How are you feeling? (optional)',
-                                      hintStyle: EchoTypography.body(color: EchoColors.mute),
-                                      border: InputBorder.none,
-                                      isDense: true,
-                                      contentPadding: EdgeInsets.zero,
-                                    ),
-                                    textCapitalization: TextCapitalization.sentences,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (_destination == CaptureDestination.feed)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: EchoSpacing.screenH, vertical: EchoSpacing.sm),
-                            child: _CirclePicker(
-                              selected: _selectedCircles,
-                              onChanged: (id, selected) => setState(() {
-                                if (selected) {
-                                  _selectedCircles.add(id);
-                                } else {
-                                  _selectedCircles.remove(id);
-                                }
-                              }),
-                            ),
-                          ),
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(EchoSpacing.screenH, 0, EchoSpacing.screenH, EchoSpacing.md + MediaQuery.paddingOf(context).bottom),
-                          child: EchoButton(
-                            label: _destination == CaptureDestination.story ? 'Add to story' : 'Post to feed',
-                            icon: _destination == CaptureDestination.story ? LucideIcons.circle : LucideIcons.send,
-                            onPressed: mediaType == null
-                                ? null
-                                : () => context.read<CaptureBloc>().add(
-                                      CaptureSubmitRequested(
-                                        mediaPath: mediaPath,
-                                        mediaType: mediaType,
-                                        destination: _destination,
-                                        caption: _caption.text.trim(),
-                                        mood: _destination == CaptureDestination.feed && _mood.text.trim().isNotEmpty
-                                            ? _mood.text.trim()
-                                            : null,
-                                        circleIds: _destination == CaptureDestination.feed && _selectedCircles.isNotEmpty
-                                            ? _selectedCircles.toList()
-                                            : null,
-                                      ),
-                                    ),
-                          ),
-                        ),
-                      ]                       else
+                      if (mediaPath == null)
                         Padding(
                           padding: EdgeInsets.only(bottom: EchoSpacing.lg + MediaQuery.paddingOf(context).bottom),
                           child: Text(
@@ -321,6 +311,7 @@ class _CapturePageState extends State<CapturePage> {
                           ),
                         ),
                     ],
+                  ),
                   );
                 },
               ),
@@ -829,6 +820,57 @@ class _DestinationChip extends StatelessWidget {
   }
 }
 
+class _ShareTextField extends StatelessWidget {
+  const _ShareTextField({
+    required this.controller,
+    required this.label,
+    required this.hint,
+    this.minLines = 2,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final String hint;
+  final int minLines;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(EchoSpacing.md, EchoSpacing.md, EchoSpacing.md, EchoSpacing.md),
+      decoration: BoxDecoration(
+        color: EchoColors.canvas,
+        borderRadius: BorderRadius.circular(EchoRadii.lg),
+        border: Border.all(color: EchoColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: EchoTypography.label(color: EchoColors.mute).copyWith(fontSize: 12, letterSpacing: 0.3),
+          ),
+          const SizedBox(height: EchoSpacing.sm),
+          TextField(
+            controller: controller,
+            style: EchoTypography.body(color: EchoColors.ink).copyWith(fontSize: 18, height: 1.4),
+            cursorColor: EchoColors.hero,
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: EchoTypography.body(color: EchoColors.mute).copyWith(fontSize: 18),
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(vertical: EchoSpacing.sm),
+              isCollapsed: false,
+            ),
+            minLines: minLines,
+            maxLines: minLines + 2,
+            textCapitalization: TextCapitalization.sentences,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CirclePicker extends StatelessWidget {
   const _CirclePicker({required this.selected, required this.onChanged});
 
@@ -852,13 +894,21 @@ class _CirclePicker extends StatelessWidget {
           children: circles.map((c) {
             final active = selected.contains(c.id);
             return FilterChip(
-              label: Text(c.name, style: TextStyle(color: active ? EchoColors.ink : EchoColors.canvas)),
+              label: Text(
+                c.name,
+                style: EchoTypography.button(
+                  color: active ? EchoColors.ink : EchoColors.ink.withValues(alpha: 0.9),
+                ).copyWith(fontSize: 13),
+              ),
               selected: active,
               onSelected: (v) => onChanged(c.id, v),
               selectedColor: EchoColors.mint,
-              backgroundColor: EchoColors.canvas.withValues(alpha: 0.12),
+              backgroundColor: EchoColors.canvas,
               checkmarkColor: EchoColors.ink,
-              side: BorderSide(color: EchoColors.canvas.withValues(alpha: 0.15)),
+              side: BorderSide(
+                color: active ? EchoColors.mint : EchoColors.line,
+                width: active ? 2 : 1,
+              ),
             );
           }).toList(),
         );

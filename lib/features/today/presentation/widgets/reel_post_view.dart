@@ -53,26 +53,9 @@ class ReelPostView extends StatelessWidget {
           SafeArea(
             child: Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _ReelBadge(
-                        label: '${hours}h left',
-                        icon: LucideIcons.clock3,
-                      ),
-                      if (post.mood != null)
-                        _ReelBadge(
-                          label: post.mood!,
-                          icon: LucideIcons.sparkles,
-                        ),
-                    ],
-                  ),
-                ),
                 const Spacer(),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -80,6 +63,7 @@ class ReelPostView extends StatelessWidget {
                         child: _ReelInfo(
                           post: post,
                           isFriendsFeed: isFriendsFeed,
+                          hoursLeft: hours,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -201,10 +185,12 @@ class _ReelInfo extends StatelessWidget {
   const _ReelInfo({
     required this.post,
     required this.isFriendsFeed,
+    required this.hoursLeft,
   });
 
   final PostEntity post;
   final bool isFriendsFeed;
+  final int hoursLeft;
 
   @override
   Widget build(BuildContext context) {
@@ -212,6 +198,23 @@ class _ReelInfo extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _ReelBadge(
+              label: '${hoursLeft}h left',
+              icon: LucideIcons.clock3,
+            ),
+            if (post.mood != null && post.mood!.isNotEmpty)
+              _ReelBadge(
+                label: post.mood!,
+                icon: LucideIcons.sparkles,
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
         Row(
           children: [
             Container(
@@ -312,7 +315,7 @@ class _ReelActions extends StatelessWidget {
           final count = reactions.length;
 
           return Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.only(bottom: 12),
             child: _ReelActionButton(
               emoji: emoji,
               count: count,
@@ -360,8 +363,8 @@ class _ReelActionButton extends StatelessWidget {
       child: Column(
         children: [
           Container(
-            width: 48,
-            height: 48,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               color: isActive
                   ? EchoColors.canvas.withValues(alpha: 0.25)

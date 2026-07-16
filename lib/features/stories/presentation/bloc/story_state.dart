@@ -16,12 +16,20 @@ final class StoryLoading extends StoryState {
 }
 
 final class StoryLoaded extends StoryState {
-  const StoryLoaded({required this.groups});
+  const StoryLoaded({required this.groups, this.highlightOwnStories = false});
 
   final List<StoryGroupEntity> groups;
+  final bool highlightOwnStories;
+
+  int get ownStoryCount {
+    final own = groups.where((g) => g.isOwn).firstOrNull;
+    return own?.stories.length ?? 0;
+  }
+
+  StoryGroupEntity? get ownGroup => groups.where((g) => g.isOwn).firstOrNull;
 
   @override
-  List<Object?> get props => [groups];
+  List<Object?> get props => [groups, highlightOwnStories];
 }
 
 final class StoryEmpty extends StoryState {

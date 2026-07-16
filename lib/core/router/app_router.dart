@@ -16,6 +16,8 @@ import '../../features/shell/presentation/pages/main_shell.dart';
 import '../../features/stories/domain/entities/story_entity.dart';
 import '../../features/stories/presentation/pages/story_viewer_page.dart';
 import '../../features/today/presentation/pages/today_page.dart';
+import '../../features/wrapped/domain/repositories/wrapped_repository.dart';
+import '../../features/wrapped/presentation/pages/wrapped_page.dart';
 import '../widgets/brand_widgets.dart';
 
 class AppRouter {
@@ -43,7 +45,6 @@ class AppRouter {
         return '/onboarding';
       }
       if (auth is AuthAuthenticated) {
-        if (onSplash) return null;
         if (onAuth) return '/today';
       }
       return null;
@@ -52,6 +53,22 @@ class AppRouter {
       GoRoute(path: '/', builder: (_, __) => const BrandSplash()),
       GoRoute(path: '/onboarding', builder: (_, __) => const OnboardingPage()),
       GoRoute(path: '/sign-in', builder: (_, __) => const SignInPage()),
+      GoRoute(
+        path: '/wrapped',
+        parentNavigatorKey: rootNavigatorKey,
+        pageBuilder: (context, state) {
+          final period = state.uri.queryParameters['period'] == 'weekly'
+              ? WrappedPeriod.weekly
+              : WrappedPeriod.monthly;
+          return CustomTransitionPage<void>(
+            fullscreenDialog: true,
+            child: WrappedPage(initialPeriod: period),
+            transitionsBuilder: (context, animation, secondaryAnimation, child) {
+              return FadeTransition(opacity: animation, child: child);
+            },
+          );
+        },
+      ),
       GoRoute(
         path: '/story-viewer',
         parentNavigatorKey: rootNavigatorKey,

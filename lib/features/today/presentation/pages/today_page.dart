@@ -16,6 +16,7 @@ import '../../../../core/theme/echo_typography.dart';
 import '../../../../core/widgets/brand_widgets.dart';
 import '../../../../core/widgets/echo_brand_name.dart';
 import '../../../../core/widgets/echo_card.dart';
+import '../../../../core/widgets/echo_media_image.dart';
 import '../../../../core/widgets/echo_skeleton.dart';
 import '../../../../core/widgets/echo_text.dart';
 import '../../../feed/domain/entities/post_entity.dart';
@@ -23,9 +24,11 @@ import '../../../feed/presentation/bloc/feed_bloc.dart';
 import '../../../feed/presentation/bloc/profile_bloc.dart';
 import '../../../stories/domain/entities/story_entity.dart';
 import '../../../stories/presentation/bloc/story_bloc.dart';
+import '../widgets/daily_journal_card.dart';
 import '../widgets/feed_post_tile.dart';
 import '../widgets/reel_post_view.dart';
 import '../widgets/today_greeting.dart';
+import '../../domain/usecases/compute_daily_journal.dart';
 
 class TodayPage extends StatefulWidget {
   const TodayPage({super.key});
@@ -39,7 +42,30 @@ enum _FeedTab { you, friends }
 class _TodayPageState extends State<TodayPage> {
   _FeedTab _feedTab = _FeedTab.you;
   bool _showReelsFeed = false;
+  bool _isRefreshing = false;
   final PageController _pageController = PageController();
+  static const _dailyJournal = ComputeDailyJournalUseCase();
+
+  Future<void> _refreshHome() async {
+    if (_isRefreshing) return;
+    setState(() => _isRefreshing = true);
+    EchoMotion.tap();
+
+    context.read<FeedBloc>().add(const FeedArchiveExpiredRequested());
+    context.read<StoryBloc>().add(const StoryLoadRequested());
+    context.read<ProfileBloc>().add(const ProfileLoadRequested());
+
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    if (!mounted) return;
+    setState(() => _isRefreshing = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Feed refreshed'),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -102,21 +128,9 @@ class _TodayPageState extends State<TodayPage> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             EchoBrandName(size: BrandNameSize.compact).animate().fadeIn().slideX(begin: -0.08, end: 0, curve: EchoMotion.spring),
-                            EchoPressable(
-                              onTap: () {
-                                context.read<FeedBloc>().add(const FeedLoadRequested());
-                                EchoMotion.tap();
-                              },
-                              child: Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: EchoColors.canvas.withValues(alpha: 0.85),
-                                  shape: BoxShape.circle,
-                                  boxShadow: EchoShadows.soft,
-                                ),
-                                child: const Icon(LucideIcons.refreshCw, size: 20, color: EchoColors.ink),
-                              ),
+                            _TodayRefreshButton(
+                              isRefreshing: _isRefreshing,
+                              onRefresh: _refreshHome,
                             ),
                           ],
                         ),
@@ -146,6 +160,15 @@ class _TodayPageState extends State<TodayPage> {
                     ),
                     SliverToBoxAdapter(
                       child: Padding(
+                        padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.md, EchoSpacing.screenH, 0),
+                        child: DailyJournalCard(journal: _dailyJournal(myPosts))
+                            .animate()
+                            .fadeIn(delay: 90.ms)
+                            .slideY(begin: 0.06, end: 0, curve: EchoMotion.spring),
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
                         padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.lg, EchoSpacing.screenH, 0),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -157,6 +180,10 @@ class _TodayPageState extends State<TodayPage> {
                                 if (storyState is StoryLoading) {
                                   return const EchoStoriesSkeleton();
                                 }
+
+                                final highlight = storyState is StoryLoaded && storyState.highlightOwnStories;
+                                final ownCount = storyState is StoryLoaded ? storyState.ownStoryCount : 0;
+
                                 return BlocBuilder<ProfileBloc, ProfileState>(
                                   builder: (context, profileState) {
                                     final (storyName, avatarUrl) = switch (profileState) {
@@ -169,54 +196,94 @@ class _TodayPageState extends State<TodayPage> {
 
                                     StoryGroupEntity? ownGroup;
                                     if (storyState is StoryLoaded) {
-                                      ownGroup = storyState.groups.where((g) => g.isOwn).firstOrNull;
+                                      ownGroup = storyState.ownGroup;
                                     }
 
-                                    return Row(
+                                    return Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        if (ownGroup != null && ownGroup.hasActiveStories)
-                                          _StoryRing(
-                                            name: storyName,
-                                            avatarUrl: avatarUrl,
-                                            hasStory: true,
-                                            index: 0,
-                                            onTap: () => context.push('/story-viewer', extra: ownGroup),
-                                          )
-                                        else
-                                          _StoryRing(
-                                            name: storyName,
-                                            avatarUrl: avatarUrl,
-                                            hasStory: false,
-                                            index: 0,
-                                            onTap: () => context.go('/capture'),
+                                        if (highlight && ownCount > 0)
+                                          Padding(
+                                            padding: const EdgeInsets.only(bottom: EchoSpacing.sm),
+                                            child: Container(
+                                              width: double.infinity,
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: EchoSpacing.md,
+                                                vertical: EchoSpacing.sm,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: EchoColors.lime.withValues(alpha: 0.35),
+                                                borderRadius: BorderRadius.circular(EchoRadii.lg),
+                                                border: Border.all(color: EchoColors.lime.withValues(alpha: 0.6)),
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  const Icon(LucideIcons.circle, size: 16, color: EchoColors.ink),
+                                                  const SizedBox(width: EchoSpacing.xs),
+                                                  Expanded(
+                                                    child: Text(
+                                                      ownCount == 1
+                                                          ? 'Story live! Tap your ring to watch.'
+                                                          : '$ownCount stories live — tap your ring to watch.',
+                                                      style: EchoTypography.caption(color: EchoColors.ink),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ).animate().fadeIn().slideY(begin: -0.1, end: 0),
                                           ),
-                                        const SizedBox(width: EchoSpacing.sm),
-                                        EchoPressable(
-                                          onTap: () => context.go('/capture'),
-                                          child: Container(
-                                            width: 68,
-                                            height: 68,
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              border: Border.all(color: EchoColors.hero.withValues(alpha: 0.25), width: 2),
-                                              color: EchoColors.canvas.withValues(alpha: 0.7),
-                                            ),
-                                            child: const Icon(LucideIcons.plus, color: EchoColors.hero, size: 22),
-                                          ),
-                                        ),
-                                        if (storyState is StoryLoaded)
-                                          ...storyState.groups.where((g) => !g.isOwn).map(
-                                            (group) => Padding(
-                                              padding: const EdgeInsets.only(left: EchoSpacing.sm),
-                                              child: _StoryRing(
-                                                name: group.authorName,
-                                                avatarUrl: group.avatarUrl,
+                                        Row(
+                                          children: [
+                                            if (ownGroup != null && ownGroup.hasActiveStories)
+                                              _StoryRing(
+                                                name: storyName,
+                                                avatarUrl: avatarUrl,
                                                 hasStory: true,
-                                                index: 1,
-                                                onTap: () => context.push('/story-viewer', extra: group),
+                                                highlight: highlight,
+                                                storyCount: ownCount,
+                                                index: 0,
+                                                onTap: () {
+                                                  context.read<StoryBloc>().add(const StoryHighlightDismissed());
+                                                  context.push('/story-viewer', extra: ownGroup);
+                                                },
+                                              )
+                                            else
+                                              _StoryRing(
+                                                name: storyName,
+                                                avatarUrl: avatarUrl,
+                                                hasStory: false,
+                                                index: 0,
+                                                onTap: () => context.go('/capture'),
+                                              ),
+                                            const SizedBox(width: EchoSpacing.sm),
+                                            EchoPressable(
+                                              onTap: () => context.go('/capture'),
+                                              child: Container(
+                                                width: 68,
+                                                height: 68,
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(color: EchoColors.hero.withValues(alpha: 0.25), width: 2),
+                                                  color: EchoColors.canvas.withValues(alpha: 0.7),
+                                                ),
+                                                child: const Icon(LucideIcons.plus, color: EchoColors.hero, size: 22),
                                               ),
                                             ),
-                                          ),
+                                            if (storyState is StoryLoaded)
+                                              ...storyState.groups.where((g) => !g.isOwn).map(
+                                                (group) => Padding(
+                                                  padding: const EdgeInsets.only(left: EchoSpacing.sm),
+                                                  child: _StoryRing(
+                                                    name: group.authorName,
+                                                    avatarUrl: group.avatarUrl,
+                                                    hasStory: true,
+                                                    index: 1,
+                                                    onTap: () => context.push('/story-viewer', extra: group),
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
                                       ],
                                     );
                                   },
@@ -299,40 +366,12 @@ class _TodayPageState extends State<TodayPage> {
                         SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.sm, EchoSpacing.screenH, 16),
-                            child: EchoPressable(
+                            child: _WatchMomentsCard(
+                              posts: posts,
                               onTap: () {
                                 setState(() => _showReelsFeed = true);
                                 EchoMotion.tap();
                               },
-                              child: Container(
-                                padding: const EdgeInsets.all(20),
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      EchoColors.hero,
-                                      EchoColors.pink.withValues(alpha: 0.8),
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(EchoRadii.hero),
-                                  boxShadow: EchoShadows.float,
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const Icon(LucideIcons.play, color: EchoColors.canvas, size: 24),
-                                    const SizedBox(width: 12),
-                                    Text(
-                                      'Watch ${posts.length} ${posts.length == 1 ? 'moment' : 'moments'}',
-                                      style: EchoTypography.body(color: EchoColors.canvas).copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 16,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
                             ).animate().fadeIn(delay: 180.ms).slideY(begin: 0.06, end: 0, curve: EchoMotion.spring),
                           ),
                         ),
@@ -386,47 +425,37 @@ class _ReelsFeedView extends StatelessWidget {
           },
         ),
         SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Row(
-                  children: [
-                    EchoPressable(
-                      onTap: () {
-                        EchoMotion.tap();
-                        onClose();
-                      },
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: EchoColors.ink.withValues(alpha: 0.6),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: EchoColors.canvas.withValues(alpha: 0.2),
-                          ),
-                        ),
-                        child: const Icon(
-                          LucideIcons.x,
-                          color: EchoColors.canvas,
-                          size: 20,
-                        ),
-                      ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Row(
+              children: [
+                EchoPressable(
+                  onTap: () {
+                    EchoMotion.tap();
+                    onClose();
+                  },
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: EchoColors.ink.withValues(alpha: 0.72),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: EchoColors.canvas.withValues(alpha: 0.25)),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _ReelsFeedTabPicker(
-                        tab: currentTab,
-                        myCount: myCount,
-                        friendsCount: friendsCount,
-                        onChanged: onTabChanged,
-                      ),
-                    ),
-                  ],
+                    child: const Icon(LucideIcons.x, color: EchoColors.canvas, size: 20),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _ReelsFeedTabPicker(
+                    tab: currentTab,
+                    myCount: myCount,
+                    friendsCount: friendsCount,
+                    onChanged: onTabChanged,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -504,7 +533,7 @@ class _ReelsTabChip extends StatelessWidget {
       },
       child: AnimatedContainer(
         duration: EchoMotion.fast,
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         decoration: BoxDecoration(
           color: selected
               ? EchoColors.canvas.withValues(alpha: 0.95)
@@ -599,6 +628,212 @@ class _TodayBackdrop extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _WatchMomentsCard extends StatelessWidget {
+  const _WatchMomentsCard({
+    required this.posts,
+    required this.onTap,
+  });
+
+  final List<PostEntity> posts;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = posts.length;
+    final lead = posts.first;
+    final hoursLeft = lead.expiresAt.difference(DateTime.now().toUtc()).inHours.clamp(0, 24);
+    final hasMedia = lead.mediaUrl != null && lead.type != 'voice';
+
+    return EchoPressable(
+      onTap: onTap,
+      scale: 0.98,
+      child: Container(
+        height: 132,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(EchoRadii.hero),
+          color: EchoColors.heroDeep,
+          boxShadow: EchoShadows.float,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            Positioned(
+              right: -20,
+              top: -30,
+              child: Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: EchoColors.pink.withValues(alpha: 0.22),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -10,
+              bottom: -24,
+              child: Container(
+                width: 90,
+                height: 90,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: EchoColors.lime.withValues(alpha: 0.15),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  _MomentPreview(
+                    post: lead,
+                    showMedia: hasMedia,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: EchoColors.lime.withValues(alpha: 0.25),
+                                borderRadius: BorderRadius.circular(EchoRadii.pill),
+                              ),
+                              child: Text(
+                                'LIVE',
+                                style: EchoTypography.label(color: EchoColors.lime).copyWith(
+                                  fontSize: 10,
+                                  letterSpacing: 1.1,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${hoursLeft}h left',
+                              style: EchoTypography.caption(
+                                color: EchoColors.canvas.withValues(alpha: 0.55),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          count == 1 ? 'Your moment' : 'Your moments',
+                          style: EchoTypography.title(color: EchoColors.canvas).copyWith(fontSize: 20),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          count == 1
+                              ? 'Tap to watch full-screen'
+                              : '$count clips from today · swipe up',
+                          style: EchoTypography.caption(
+                            color: EchoColors.canvas.withValues(alpha: 0.7),
+                          ),
+                        ),
+                        if (count > 1) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            children: List.generate(count.clamp(0, 5), (i) {
+                              return Container(
+                                width: i == 0 ? 18 : 8,
+                                height: 4,
+                                margin: const EdgeInsets.only(right: 4),
+                                decoration: BoxDecoration(
+                                  color: i == 0 ? EchoColors.lime : EchoColors.canvas.withValues(alpha: 0.25),
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              );
+                            }),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: EchoColors.canvas.withValues(alpha: 0.12),
+                      border: Border.all(color: EchoColors.lime.withValues(alpha: 0.6), width: 2),
+                    ),
+                    child: const Icon(LucideIcons.chevronRight, color: EchoColors.lime, size: 22),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MomentPreview extends StatelessWidget {
+  const _MomentPreview({
+    required this.post,
+    required this.showMedia,
+  });
+
+  final PostEntity post;
+  final bool showMedia;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 76,
+      height: 100,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            width: 72,
+            height: 96,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: EchoColors.canvas.withValues(alpha: 0.2), width: 1.5),
+              boxShadow: [
+                BoxShadow(
+                  color: EchoColors.hero.withValues(alpha: 0.4),
+                  blurRadius: 12,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: showMedia
+                ? EchoMediaImage(post.mediaUrl!, width: 72, height: 96, fit: BoxFit.cover)
+                : Container(
+                    color: EchoColors.hero.withValues(alpha: 0.35),
+                    child: Center(
+                      child: Icon(
+                        post.type == 'voice' ? LucideIcons.mic : LucideIcons.image,
+                        color: EchoColors.canvas.withValues(alpha: 0.8),
+                        size: 28,
+                      ),
+                    ),
+                  ),
+          ),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: EchoColors.canvas.withValues(alpha: 0.92),
+              boxShadow: EchoShadows.soft,
+            ),
+            child: const Icon(LucideIcons.play, color: EchoColors.hero, size: 18),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -726,12 +961,16 @@ class _StoryRing extends StatelessWidget {
     required this.hasStory,
     required this.onTap,
     this.avatarUrl,
+    this.highlight = false,
+    this.storyCount = 0,
   });
 
   final String name;
   final int index;
   final String? avatarUrl;
   final bool hasStory;
+  final bool highlight;
+  final int storyCount;
   final VoidCallback onTap;
 
   @override
@@ -742,23 +981,48 @@ class _StoryRing extends StatelessWidget {
       onTap: onTap,
       child: Column(
         children: [
-          Container(
-            width: 68,
-            height: 68,
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: hasStory
-                  ? const LinearGradient(colors: [EchoColors.lime, EchoColors.heroLight, EchoColors.pink])
-                  : LinearGradient(colors: [EchoColors.line, EchoColors.line.withValues(alpha: 0.5)]),
-            ),
-            child: Container(
-              decoration: const BoxDecoration(color: EchoColors.canvas, shape: BoxShape.circle),
-              clipBehavior: Clip.hardEdge,
-              child: hasAvatar
-                  ? Image.network(avatarUrl!, fit: BoxFit.cover, width: 62, height: 62)
-                  : const Center(child: EchoMascot(variant: MascotVariant.icon, size: 52, rounded: true)),
-            ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 68,
+                height: 68,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: hasStory
+                      ? const LinearGradient(colors: [EchoColors.lime, EchoColors.heroLight, EchoColors.pink])
+                      : LinearGradient(colors: [EchoColors.line, EchoColors.line.withValues(alpha: 0.5)]),
+                  boxShadow: highlight
+                      ? [BoxShadow(color: EchoColors.lime.withValues(alpha: 0.5), blurRadius: 14, spreadRadius: 2)]
+                      : null,
+                ),
+                child: Container(
+                  decoration: const BoxDecoration(color: EchoColors.canvas, shape: BoxShape.circle),
+                  clipBehavior: Clip.hardEdge,
+                  child: hasAvatar
+                      ? Image.network(avatarUrl!, fit: BoxFit.cover, width: 62, height: 62)
+                      : const Center(child: EchoMascot(variant: MascotVariant.icon, size: 52, rounded: true)),
+                ),
+              ),
+              if (storyCount > 1)
+                Positioned(
+                  bottom: -2,
+                  right: -2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: EchoColors.hero,
+                      borderRadius: BorderRadius.circular(EchoRadii.pill),
+                      border: Border.all(color: EchoColors.canvas, width: 2),
+                    ),
+                    child: Text(
+                      '$storyCount',
+                      style: EchoTypography.label(color: EchoColors.canvas).copyWith(fontSize: 10),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 6),
           SizedBox(
@@ -772,7 +1036,16 @@ class _StoryRing extends StatelessWidget {
           ),
         ],
       ),
-    ).animate().fadeIn(delay: (60 * index).ms).scale(begin: const Offset(0.9, 0.9), end: const Offset(1, 1), curve: EchoMotion.spring);
+    ).animate().fadeIn(delay: (60 * index).ms).scale(
+          begin: const Offset(0.9, 0.9),
+          end: const Offset(1, 1),
+          curve: EchoMotion.spring,
+        ).animate(target: highlight ? 1 : 0).scale(
+          begin: const Offset(1, 1),
+          end: const Offset(1.06, 1.06),
+          duration: 700.ms,
+          curve: Curves.easeInOut,
+        );
   }
 }
 
@@ -937,6 +1210,39 @@ class _FriendsFeedEmpty extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _TodayRefreshButton extends StatelessWidget {
+  const _TodayRefreshButton({
+    required this.isRefreshing,
+    required this.onRefresh,
+  });
+
+  final bool isRefreshing;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return EchoPressable(
+      onTap: isRefreshing ? null : onRefresh,
+      scale: 0.92,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: EchoColors.canvas.withValues(alpha: 0.85),
+          shape: BoxShape.circle,
+          boxShadow: EchoShadows.soft,
+        ),
+        child: isRefreshing
+            ? const Padding(
+                padding: EdgeInsets.all(11),
+                child: CircularProgressIndicator(strokeWidth: 2, color: EchoColors.hero),
+              )
+            : const Icon(LucideIcons.refreshCw, size: 20, color: EchoColors.ink),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/echo_errors.dart';
+import '../../../../core/location/echo_location_service.dart';
 import '../../../feed/domain/entities/post_entity.dart';
 import '../../../stories/domain/entities/story_entity.dart';
 import '../../domain/repositories/capture_repository.dart';
@@ -101,6 +102,11 @@ class CaptureBloc extends Bloc<CaptureEvent, CaptureState> {
     }
 
     try {
+      CaptureLocation? location;
+      if (event.destination == CaptureDestination.feed) {
+        location = await EchoLocationService.current();
+      }
+
       if (event.destination == CaptureDestination.story) {
         final story = await _repository.uploadAndCreateStory(
           mediaPath: event.mediaPath,
@@ -120,9 +126,9 @@ class CaptureBloc extends Bloc<CaptureEvent, CaptureState> {
         mediaType: event.mediaType,
         caption: event.caption,
         mood: event.mood,
-        locationName: event.locationName,
-        latitude: event.latitude,
-        longitude: event.longitude,
+        locationName: location?.locationName ?? event.locationName,
+        latitude: location?.latitude ?? event.latitude,
+        longitude: location?.longitude ?? event.longitude,
         circleIds: event.circleIds,
       );
       emit(CaptureUploadSettled(

@@ -12,11 +12,25 @@ alter table public.profiles
   add column if not exists settings jsonb not null default '{}'::jsonb,
   add column if not exists updated_at timestamptz not null default timezone('utc', now());
 
-update public.profiles
-set
-  display_name = coalesce(nullif(display_name, ''), nullif(full_name, ''), split_part(coalesce(email, ''), '@', 1), 'You'),
-  username = coalesce(username, split_part(coalesce(email, ''), '@', 1))
-where display_name = '' or username is null;
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'profiles' and column_name = 'full_name'
+  ) then
+    execute $sql$
+      update public.profiles
+      set
+        display_name = coalesce(nullif(display_name, ''), nullif(full_name, ''), split_part(coalesce(email, ''), '@', 1), 'You'),
+        username = coalesce(username, split_part(coalesce(email, ''), '@', 1))
+      where display_name = '' or username is null
+    $sql$;
+  else
+    update public.profiles
+    set display_name = coalesce(nullif(display_name, ''), 'You')
+    where display_name = '';
+  end if;
+end $$;
 
 do $$ begin
   create type public.post_type as enum ('photo', 'video', 'text', 'voice', 'album', 'location');
@@ -132,48 +146,31 @@ language plpgsql
 security definer
 set search_path = public
 as $$
-declare
-  v_name text;
-  v_username text;
 begin
-  v_name := coalesce(
-    new.raw_user_meta_data->>'full_name',
-    new.raw_user_meta_data->>'name',
-    new.raw_user_meta_data->>'display_name',
-    split_part(coalesce(new.email, ''), '@', 1),
-    'You'
-  );
-  v_username := coalesce(
-    new.raw_user_meta_data->>'username',
-    split_part(coalesce(new.email, ''), '@', 1)
-  );
-
-  insert into public.profiles (id, email, full_name, avatar_url, username, display_name)
+  insert into public.profiles (id, username, display_name)
   values (
     new.id,
-    new.email,
-    coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', ''),
-    new.raw_user_meta_data->>'avatar_url',
-    v_username,
-    v_name
+    coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)),
+    coalesce(
+      new.raw_user_meta_data->>'display_name',
+      new.raw_user_meta_data->>'full_name',
+      new.raw_user_meta_data->>'name',
+      split_part(new.email, '@', 1),
+      'You'
+    )
   )
   on conflict (id) do update set
-    email = coalesce(excluded.email, profiles.email),
-    full_name = coalesce(nullif(excluded.full_name, ''), profiles.full_name),
-    avatar_url = coalesce(excluded.avatar_url, profiles.avatar_url),
     display_name = coalesce(nullif(excluded.display_name, ''), profiles.display_name),
     username = coalesce(excluded.username, profiles.username);
 
   insert into public.circles (owner_id, name, slug, color_hex)
-  select new.id, c.name, c.slug, c.color_hex
-  from (values
-    ('Family', 'family', '#FFE566'),
-    ('Close Friends', 'close-friends', '#FFB8D0'),
-    ('Friends', 'friends', '#7EC8FF'),
-    ('Work', 'work', '#C8F0A0'),
-    ('Public', 'public', '#B8F06A')
-  ) as c(name, slug, color_hex)
-  on conflict (owner_id, slug) do nothing;
+  values
+    (new.id, 'Family', 'family', '#FFE566'),
+    (new.id, 'Close Friends', 'close-friends', '#FFB8D0'),
+    (new.id, 'Friends', 'friends', '#7EC8FF'),
+    (new.id, 'Work', 'work', '#C8F0A0'),
+    (new.id, 'Public', 'public', '#B8F06A')
+  on conflict do nothing;
 
   return new;
 end;

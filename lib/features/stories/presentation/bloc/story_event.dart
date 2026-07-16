@@ -34,3 +34,7 @@ final class StoryOptimisticResolved extends StoryEvent {
   @override
   List<Object?> get props => [localId, story, errorMessage];
 }
+
+final class StoryHighlightDismissed extends StoryEvent {
+  const StoryHighlightDismissed();
+}

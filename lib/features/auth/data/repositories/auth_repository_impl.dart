@@ -21,7 +21,7 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<void> restoreSession() async {
     if (_client.auth.currentSession == null) return;
     try {
-      await _client.auth.refreshSession();
+      await _client.auth.refreshSession().timeout(const Duration(seconds: 5));
     } catch (_) {
       await _client.auth.signOut();
     }

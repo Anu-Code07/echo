@@ -8,7 +8,13 @@ sealed class FeedEvent extends Equatable {
 }
 
 final class FeedLoadRequested extends FeedEvent {
-  const FeedLoadRequested();
+  const FeedLoadRequested({this.force = false});
+
+  /// When true, show loading and surface errors even if feed was already loaded.
+  final bool force;
+
+  @override
+  List<Object?> get props => [force];
 }
 
 final class FeedOptimisticPostAdded extends FeedEvent {

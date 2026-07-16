@@ -13,6 +13,7 @@ class StoryBloc extends Bloc<StoryEvent, StoryState> {
     on<StoryLoadRequested>(_onLoad);
     on<StoryOptimisticAdded>(_onOptimisticAdded);
     on<StoryOptimisticResolved>(_onOptimisticResolved);
+    on<StoryHighlightDismissed>(_onHighlightDismissed);
   }
 
   final StoryRepository _repository;
@@ -32,11 +33,24 @@ class StoryBloc extends Bloc<StoryEvent, StoryState> {
         emit(const StoryEmpty());
         return;
       }
-      emit(StoryLoaded(groups: groups));
+      emit(_loadedFrom(groups));
     } catch (error) {
       if (previous is StoryLoaded) return;
       emit(StoryFailure(friendlySupabaseError(error)));
     }
+  }
+
+  StoryLoaded _loadedFrom(List<StoryGroupEntity> groups, {bool highlight = false}) {
+    final prev = state;
+    final keepHighlight = highlight ||
+        (prev is StoryLoaded && prev.highlightOwnStories && groups.any((g) => g.isOwn && g.stories.isNotEmpty));
+    return StoryLoaded(groups: groups, highlightOwnStories: keepHighlight);
+  }
+
+  void _onHighlightDismissed(StoryHighlightDismissed event, Emitter<StoryState> emit) {
+    final current = state;
+    if (current is! StoryLoaded || !current.highlightOwnStories) return;
+    emit(StoryLoaded(groups: current.groups, highlightOwnStories: false));
   }
 
   void _onOptimisticAdded(StoryOptimisticAdded event, Emitter<StoryState> emit) {
@@ -65,7 +79,7 @@ class StoryBloc extends Bloc<StoryEvent, StoryState> {
         ),
       );
     }
-    emit(StoryLoaded(groups: groups));
+    emit(_loadedFrom(groups, highlight: true));
   }
 
   void _onOptimisticResolved(StoryOptimisticResolved event, Emitter<StoryState> emit) {
@@ -84,7 +98,7 @@ class StoryBloc extends Bloc<StoryEvent, StoryState> {
           )
           .where((g) => g.stories.isNotEmpty)
           .toList();
-      emit(groups.isEmpty ? const StoryEmpty() : StoryLoaded(groups: groups));
+      emit(groups.isEmpty ? const StoryEmpty() : _loadedFrom(groups));
       return;
     }
 

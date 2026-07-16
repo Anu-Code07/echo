@@ -18,6 +18,7 @@ import '../../../../core/widgets/echo_skeleton.dart';
 import '../../../../core/widgets/echo_text.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../feed/presentation/bloc/profile_bloc.dart';
+import '../../../stories/presentation/bloc/story_bloc.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -92,6 +93,35 @@ class ProfilePage extends StatelessWidget {
                           onAvatarTap: () => _showAvatarOptions(context, profile?.avatarUrl != null),
                         ).animate().fadeIn().slideY(begin: 0.06, end: 0, curve: EchoMotion.spring),
                         const SizedBox(height: EchoSpacing.md),
+                        BlocBuilder<StoryBloc, StoryState>(
+                          builder: (context, storyState) {
+                            final count = storyState is StoryLoaded ? storyState.ownStoryCount : 0;
+                            final ownGroup = storyState is StoryLoaded ? storyState.ownGroup : null;
+                            final nudge = storyState is StoryLoaded && storyState.highlightOwnStories && count > 0;
+
+                            return _FeatureTile(
+                              icon: LucideIcons.circle,
+                              title: 'My stories',
+                              subtitle: count == 0
+                                  ? 'Add a story from Capture'
+                                  : count == 1
+                                      ? '1 story live — tap to watch'
+                                      : '$count stories live — tap to watch',
+                              tone: EchoTone.pink,
+                              badge: count > 0 ? '$count' : null,
+                              highlighted: nudge,
+                              onTap: () {
+                                context.read<StoryBloc>().add(const StoryHighlightDismissed());
+                                if (ownGroup != null && ownGroup.hasActiveStories) {
+                                  context.push('/story-viewer', extra: ownGroup);
+                                  return;
+                                }
+                                context.go('/capture');
+                              },
+                            );
+                          },
+                        ),
+                        const SizedBox(height: EchoSpacing.sm),
                         const EchoText('Echo features', variant: EchoTextVariant.caption, color: EchoColors.mute),
                         const SizedBox(height: EchoSpacing.sm),
                         GridView.count(
@@ -408,6 +438,8 @@ class _FeatureTile extends StatelessWidget {
     required this.subtitle,
     required this.tone,
     required this.onTap,
+    this.badge,
+    this.highlighted = false,
   });
 
   final IconData icon;
@@ -415,6 +447,8 @@ class _FeatureTile extends StatelessWidget {
   final String subtitle;
   final EchoTone tone;
   final VoidCallback onTap;
+  final String? badge;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
@@ -432,6 +466,22 @@ class _FeatureTile extends StatelessWidget {
               right: -8,
               child: EchoBlob(color: EchoColors.canvas.withValues(alpha: 0.35), size: 40),
             ),
+            if (badge != null)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: highlighted ? EchoColors.lime : EchoColors.hero,
+                    borderRadius: BorderRadius.circular(EchoRadii.pill),
+                  ),
+                  child: Text(
+                    badge!,
+                    style: EchoTypography.label(color: EchoColors.canvas).copyWith(fontSize: 11),
+                  ),
+                ),
+              ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

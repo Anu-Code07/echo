@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -11,6 +12,7 @@ import '../../../../core/theme/echo_radii.dart';
 import '../../../../core/theme/echo_shadows.dart';
 import '../../../../core/theme/echo_spacing.dart';
 import '../../../../core/widgets/brand_widgets.dart';
+import '../../../stories/presentation/bloc/story_bloc.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key, required this.child});
@@ -75,7 +77,13 @@ class _MainShellState extends State<MainShell> {
                   _CaptureFab(selected: current == 1, onTap: () => _onTap(1)),
                   _NavItem(icon: LucideIcons.calendarDays, label: 'Memories', selected: current == 2, onTap: () => _onTap(2)),
                   _NavItem(icon: LucideIcons.map, label: 'Map', selected: current == 3, onTap: () => _onTap(3)),
-                  _ProfileNav(selected: current == 4, onTap: () => _onTap(4)),
+                  _ProfileNav(
+                    selected: current == 4,
+                    onTap: () {
+                      context.read<StoryBloc>().add(const StoryHighlightDismissed());
+                      _onTap(4);
+                    },
+                  ),
                 ],
               ),
             ),
@@ -155,18 +163,65 @@ class _ProfileNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return EchoPressable(
-      onTap: onTap,
-      scale: 0.9,
-      child: AnimatedContainer(
-        duration: EchoMotion.fast,
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: selected ? EchoColors.fab : EchoColors.line, width: 2),
-        ),
-        child: const EchoMascot(variant: MascotVariant.icon, size: 28),
-      ),
+    return BlocBuilder<StoryBloc, StoryState>(
+      builder: (context, storyState) {
+        final storyCount = storyState is StoryLoaded ? storyState.ownStoryCount : 0;
+        final nudge = storyState is StoryLoaded && storyState.highlightOwnStories && storyCount > 0;
+
+        return EchoPressable(
+          onTap: onTap,
+          scale: 0.9,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              AnimatedContainer(
+                duration: EchoMotion.fast,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: nudge ? EchoColors.lime : (selected ? EchoColors.fab : EchoColors.line),
+                    width: nudge ? 3 : 2,
+                  ),
+                  boxShadow: nudge
+                      ? [BoxShadow(color: EchoColors.lime.withValues(alpha: 0.45), blurRadius: 12, spreadRadius: 1)]
+                      : null,
+                ),
+                child: const EchoMascot(variant: MascotVariant.icon, size: 28),
+              ),
+              if (storyCount > 0)
+                Positioned(
+                  top: -4,
+                  right: -4,
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      color: nudge ? EchoColors.lime : EchoColors.fab,
+                      borderRadius: BorderRadius.circular(EchoRadii.pill),
+                      border: Border.all(color: EchoColors.canvas, width: 2),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '$storyCount',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: EchoColors.ink,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                ).animate(target: nudge ? 1 : 0).scale(
+                      begin: const Offset(0.85, 0.85),
+                      end: const Offset(1.08, 1.08),
+                      duration: 600.ms,
+                      curve: Curves.easeInOut,
+                    ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

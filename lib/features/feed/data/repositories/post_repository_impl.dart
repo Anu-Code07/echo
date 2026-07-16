@@ -206,7 +206,20 @@ class PostRepositoryImpl implements PostRepository {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw const AuthException('Not authenticated');
 
-    await _client.from('reactions').upsert({
+    final existing = await _client
+        .from('reactions')
+        .select('id')
+        .eq('post_id', postId)
+        .eq('author_id', userId)
+        .eq('emoji', emoji)
+        .maybeSingle();
+
+    if (existing != null) {
+      await _client.from('reactions').delete().eq('id', existing['id'] as String);
+      return;
+    }
+
+    await _client.from('reactions').insert({
       'post_id': postId,
       'author_id': userId,
       'emoji': emoji,

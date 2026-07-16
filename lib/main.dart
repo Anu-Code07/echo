@@ -26,6 +26,10 @@ import 'features/map/data/repositories/map_repository_impl.dart';
 import 'features/map/presentation/bloc/map_bloc.dart';
 import 'features/memories/data/repositories/memory_repository_impl.dart';
 import 'features/memories/presentation/bloc/memory_bloc.dart';
+import 'features/wrapped/data/repositories/wrapped_repository_impl.dart';
+import 'features/wrapped/domain/repositories/wrapped_repository.dart';
+import 'features/wrapped/domain/usecases/compute_wrapped_stats.dart';
+import 'features/wrapped/presentation/bloc/wrapped_bloc.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -61,6 +65,9 @@ Future<void> main() async {
         RepositoryProvider<MemoryRepositoryImpl>(create: (_) => MemoryRepositoryImpl(client)),
         RepositoryProvider<MapRepositoryImpl>(create: (_) => MapRepositoryImpl(client)),
         RepositoryProvider<AiRepositoryImpl>(create: (_) => AiRepositoryImpl(client)),
+        RepositoryProvider<WrappedRepositoryImpl>(create: (_) => WrappedRepositoryImpl(client)),
+        RepositoryProvider<WrappedRepository>(create: (ctx) => ctx.read<WrappedRepositoryImpl>()),
+        RepositoryProvider<ComputeWrappedStatsUseCase>(create: (_) => const ComputeWrappedStatsUseCase()),
         RepositoryProvider<CaptureRepositoryImpl>(
           create: (ctx) => CaptureRepositoryImpl(
             ctx.read<PostRepositoryImpl>(),
@@ -94,8 +101,16 @@ Future<void> main() async {
           BlocProvider(
             create: (ctx) => CaptureBloc(ctx.read<CaptureRepositoryImpl>()),
           ),
+          BlocProvider(
+            create: (ctx) => WrappedBloc(
+              ctx.read<WrappedRepository>(),
+              ctx.read<ComputeWrappedStatsUseCase>(),
+            ),
+          ),
         ],
-        child: const EchoApp(),
+        child: Builder(
+          builder: (context) => EchoApp(authBloc: context.read<AuthBloc>()),
+        ),
       ),
     ),
   );

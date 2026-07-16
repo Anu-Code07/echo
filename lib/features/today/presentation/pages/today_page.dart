@@ -24,6 +24,7 @@ import '../../../feed/presentation/bloc/profile_bloc.dart';
 import '../../../stories/domain/entities/story_entity.dart';
 import '../../../stories/presentation/bloc/story_bloc.dart';
 import '../widgets/feed_post_tile.dart';
+import '../widgets/reel_post_view.dart';
 import '../widgets/today_greeting.dart';
 
 class TodayPage extends StatefulWidget {
@@ -37,6 +38,8 @@ enum _FeedTab { you, friends }
 
 class _TodayPageState extends State<TodayPage> {
   _FeedTab _feedTab = _FeedTab.you;
+  bool _showReelsFeed = false;
+  final PageController _pageController = PageController();
 
   @override
   void initState() {
@@ -48,23 +51,47 @@ class _TodayPageState extends State<TodayPage> {
   }
 
   @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: EchoColors.soft,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          const _TodayBackdrop(),
-          SafeArea(
-            child: BlocBuilder<FeedBloc, FeedState>(
-              builder: (context, feedState) {
-                final (myPosts, friendsPosts) = switch (feedState) {
-                  FeedLoaded(:final myPosts, :final friendsPosts) => (myPosts, friendsPosts),
-                  FeedEmpty() => (<PostEntity>[], <PostEntity>[]),
-                  _ => (<PostEntity>[], <PostEntity>[]),
-                };
-                final posts = _feedTab == _FeedTab.you ? myPosts : friendsPosts;
-                final totalPosts = myPosts.length + friendsPosts.length;
+      body: BlocBuilder<FeedBloc, FeedState>(
+        builder: (context, feedState) {
+          final (myPosts, friendsPosts) = switch (feedState) {
+            FeedLoaded(:final myPosts, :final friendsPosts) => (myPosts, friendsPosts),
+            FeedEmpty() => (<PostEntity>[], <PostEntity>[]),
+            _ => (<PostEntity>[], <PostEntity>[]),
+          };
+          final posts = _feedTab == _FeedTab.you ? myPosts : friendsPosts;
+          final totalPosts = myPosts.length + friendsPosts.length;
+
+          if (_showReelsFeed && posts.isNotEmpty) {
+            return _ReelsFeedView(
+              posts: posts,
+              isFriendsFeed: _feedTab == _FeedTab.friends,
+              onClose: () => setState(() => _showReelsFeed = false),
+              pageController: _pageController,
+              myCount: myPosts.length,
+              friendsCount: friendsPosts.length,
+              currentTab: _feedTab,
+              onTabChanged: (tab) => setState(() {
+                _feedTab = tab;
+                _pageController.jumpToPage(0);
+              }),
+            );
+          }
+
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              const _TodayBackdrop(),
+              SafeArea(
+                child:
 
                 return AnimationLimiter(
                   child: CustomScrollView(
@@ -270,39 +297,254 @@ class _TodayPageState extends State<TodayPage> {
                           ).animate().fadeIn(delay: 180.ms).slideY(begin: 0.06, end: 0, curve: EchoMotion.spring),
                         )
                       else
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.sm, EchoSpacing.screenH, 120),
-                          sliver: SliverMasonryGrid.count(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: EchoSpacing.sm,
-                            crossAxisSpacing: EchoSpacing.sm,
-                            childCount: posts.length,
-                            itemBuilder: (context, index) {
-                              return AnimationConfiguration.staggeredGrid(
-                                position: index,
-                                duration: const Duration(milliseconds: 450),
-                                columnCount: 2,
-                                child: ScaleAnimation(
-                                  child: FadeInAnimation(
-                                    child: FeedPostTile(
-                                      post: posts[index],
-                                      index: index,
-                                      isFriendsFeed: _feedTab == _FeedTab.friends,
-                                    ),
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.sm, EchoSpacing.screenH, 16),
+                            child: EchoPressable(
+                              onTap: () {
+                                setState(() => _showReelsFeed = true);
+                                EchoMotion.tap();
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.all(20),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      EchoColors.hero,
+                                      EchoColors.pink.withValues(alpha: 0.8),
+                                    ],
                                   ),
+                                  borderRadius: BorderRadius.circular(EchoRadii.hero),
+                                  boxShadow: EchoShadows.float,
                                 ),
-                              );
-                            },
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(LucideIcons.play, color: EchoColors.canvas, size: 24),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      'Watch ${posts.length} ${posts.length == 1 ? 'moment' : 'moments'}',
+                                      style: EchoTypography.body(color: EchoColors.canvas).copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ).animate().fadeIn(delay: 180.ms).slideY(begin: 0.06, end: 0, curve: EchoMotion.spring),
                           ),
                         ),
                     ],
                     ],
                   ),
-                );
-              },
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ReelsFeedView extends StatelessWidget {
+  const _ReelsFeedView({
+    required this.posts,
+    required this.isFriendsFeed,
+    required this.onClose,
+    required this.pageController,
+    required this.myCount,
+    required this.friendsCount,
+    required this.currentTab,
+    required this.onTabChanged,
+  });
+
+  final List<PostEntity> posts;
+  final bool isFriendsFeed;
+  final VoidCallback onClose;
+  final PageController pageController;
+  final int myCount;
+  final int friendsCount;
+  final _FeedTab currentTab;
+  final ValueChanged<_FeedTab> onTabChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        PageView.builder(
+          controller: pageController,
+          scrollDirection: Axis.vertical,
+          itemCount: posts.length,
+          itemBuilder: (context, index) {
+            return ReelPostView(
+              post: posts[index],
+              isFriendsFeed: isFriendsFeed,
+            );
+          },
+        ),
+        SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  children: [
+                    EchoPressable(
+                      onTap: () {
+                        EchoMotion.tap();
+                        onClose();
+                      },
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: EchoColors.ink.withValues(alpha: 0.6),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: EchoColors.canvas.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: const Icon(
+                          LucideIcons.x,
+                          color: EchoColors.canvas,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ReelsFeedTabPicker(
+                        tab: currentTab,
+                        myCount: myCount,
+                        friendsCount: friendsCount,
+                        onChanged: onTabChanged,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReelsFeedTabPicker extends StatelessWidget {
+  const _ReelsFeedTabPicker({
+    required this.tab,
+    required this.myCount,
+    required this.friendsCount,
+    required this.onChanged,
+  });
+
+  final _FeedTab tab;
+  final int myCount;
+  final int friendsCount;
+  final ValueChanged<_FeedTab> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: EchoColors.ink.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(EchoRadii.pill),
+        border: Border.all(
+          color: EchoColors.canvas.withValues(alpha: 0.2),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _ReelsTabChip(
+              label: 'Mine',
+              count: myCount,
+              selected: tab == _FeedTab.you,
+              onTap: () => onChanged(_FeedTab.you),
+            ),
+          ),
+          Expanded(
+            child: _ReelsTabChip(
+              label: 'Friends',
+              count: friendsCount,
+              selected: tab == _FeedTab.friends,
+              onTap: () => onChanged(_FeedTab.friends),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ReelsTabChip extends StatelessWidget {
+  const _ReelsTabChip({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return EchoPressable(
+      onTap: () {
+        EchoMotion.tap();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: EchoMotion.fast,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: selected
+              ? EchoColors.canvas.withValues(alpha: 0.95)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(EchoRadii.pill),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: EchoTypography.button(
+                  color: selected ? EchoColors.ink : EchoColors.canvas,
+                ).copyWith(fontSize: 12),
+              ),
+            ),
+            if (count > 0) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? EchoColors.hero.withValues(alpha: 0.15)
+                      : EchoColors.canvas.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(EchoRadii.pill),
+                ),
+                child: Text(
+                  '$count',
+                  style: EchoTypography.caption(
+                    color: selected ? EchoColors.ink : EchoColors.canvas,
+                  ).copyWith(fontSize: 10, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

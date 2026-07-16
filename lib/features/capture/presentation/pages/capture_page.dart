@@ -141,41 +141,45 @@ class _CapturePageState extends State<CapturePage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.sm, EchoSpacing.screenH, 0),
-                        child: Row(
+                        padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.sm, EchoSpacing.screenH, EchoSpacing.xs),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Capture',
-                                    style: EchoTypography.caption(color: EchoColors.canvas.withValues(alpha: 0.6)),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Capture',
+                                        style: EchoTypography.caption(color: EchoColors.canvas.withValues(alpha: 0.6)),
+                                      ),
+                                      Text(
+                                        'Snap your moment',
+                                        style: EchoTypography.title(color: EchoColors.canvas),
+                                      ),
+                                    ],
                                   ),
-                                  Text(
-                                    'Snap your moment',
-                                    style: EchoTypography.title(color: EchoColors.canvas),
+                                ),
+                                if (mediaPath != null)
+                                  IconButton(
+                                    onPressed: uploading ? null : () => _retake(mediaType),
+                                    icon: const Icon(LucideIcons.rotateCcw, color: EchoColors.canvas),
+                                    style: IconButton.styleFrom(backgroundColor: EchoColors.canvas.withValues(alpha: 0.12)),
                                   ),
-                                ],
-                              ),
+                              ],
                             ),
-                            if (mediaPath != null)
-                              IconButton(
-                                onPressed: uploading ? null : () => _retake(mediaType),
-                                icon: const Icon(LucideIcons.rotateCcw, color: EchoColors.canvas),
-                                style: IconButton.styleFrom(backgroundColor: EchoColors.canvas.withValues(alpha: 0.12)),
+                            if (mediaPath == null) ...[
+                              const SizedBox(height: EchoSpacing.xs),
+                              _DestinationPicker(
+                                value: _destination,
+                                onChanged: (d) => setState(() => _destination = d),
                               ),
+                            ],
                           ],
                         ),
                       ),
-                      if (mediaPath == null)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, 0, EchoSpacing.screenH, EchoSpacing.sm),
-                          child: _DestinationPicker(
-                            value: _destination,
-                            onChanged: (d) => setState(() => _destination = d),
-                          ),
-                        ),
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: EchoSpacing.screenH),
@@ -421,7 +425,7 @@ class _CaptureStudio extends StatelessWidget {
             alignment: Alignment.center,
             children: [
               Container(
-                margin: const EdgeInsets.symmetric(vertical: EchoSpacing.md),
+                margin: const EdgeInsets.only(top: EchoSpacing.xs, bottom: EchoSpacing.sm),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(EchoRadii.hero),
                   border: Border.all(color: EchoColors.canvas.withValues(alpha: 0.12), width: 1.5),
@@ -751,7 +755,6 @@ class _DestinationPicker extends StatelessWidget {
           Expanded(
             child: _DestinationChip(
               label: 'Story',
-              subtitle: '24h · like Instagram',
               icon: LucideIcons.circle,
               selected: value == CaptureDestination.story,
               onTap: onChanged == null ? null : () => onChanged!(CaptureDestination.story),
@@ -760,7 +763,6 @@ class _DestinationPicker extends StatelessWidget {
           Expanded(
             child: _DestinationChip(
               label: 'Feed',
-              subtitle: 'Post to your timeline',
               icon: LucideIcons.layoutGrid,
               selected: value == CaptureDestination.feed,
               onTap: onChanged == null ? null : () => onChanged!(CaptureDestination.feed),
@@ -775,14 +777,12 @@ class _DestinationPicker extends StatelessWidget {
 class _DestinationChip extends StatelessWidget {
   const _DestinationChip({
     required this.label,
-    required this.subtitle,
     required this.icon,
     required this.selected,
     this.onTap,
   });
 
   final String label;
-  final String subtitle;
   final IconData icon;
   final bool selected;
   final VoidCallback? onTap;
@@ -793,35 +793,21 @@ class _DestinationChip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: EchoMotion.fast,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
           color: selected ? EchoColors.canvas : Colors.transparent,
           borderRadius: BorderRadius.circular(EchoRadii.pill),
         ),
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, size: 16, color: selected ? EchoColors.hero : EchoColors.canvas.withValues(alpha: 0.7)),
             const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: EchoTypography.button(
-                      color: selected ? EchoColors.ink : EchoColors.canvas,
-                    ).copyWith(fontSize: 13),
-                  ),
-                  Text(
-                    subtitle,
-                    style: EchoTypography.caption(
-                      color: selected ? EchoColors.mute : EchoColors.canvas.withValues(alpha: 0.55),
-                    ).copyWith(fontSize: 10),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
+            Text(
+              label,
+              style: EchoTypography.button(
+                color: selected ? EchoColors.ink : EchoColors.canvas,
+              ).copyWith(fontSize: 14),
             ),
           ],
         ),

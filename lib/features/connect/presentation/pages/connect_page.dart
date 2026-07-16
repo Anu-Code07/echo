@@ -15,6 +15,7 @@ import '../../../../core/theme/echo_typography.dart';
 import '../../../../core/widgets/brand_widgets.dart';
 import '../../../../core/widgets/echo_blobs.dart';
 import '../../../../core/widgets/echo_card.dart';
+import '../../../../core/widgets/echo_skeleton.dart';
 import '../../../../core/widgets/echo_text.dart';
 import '../../../feed/presentation/bloc/feed_bloc.dart';
 import '../../../stories/presentation/bloc/story_bloc.dart';
@@ -177,8 +178,8 @@ class _ConnectPageState extends State<ConnectPage> {
                       const SizedBox(height: EchoSpacing.sm),
                       if (state is ConnectionLoading)
                         const Padding(
-                          padding: EdgeInsets.all(EchoSpacing.xl),
-                          child: Center(child: CircularProgressIndicator(color: EchoColors.hero)),
+                          padding: EdgeInsets.all(EchoSpacing.screenH),
+                          child: EchoConnectListSkeleton(),
                         )
                       else if (connections.isEmpty)
                         EchoCard(

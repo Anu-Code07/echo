@@ -14,6 +14,7 @@ import '../../../../core/theme/echo_typography.dart';
 import '../../../../core/widgets/brand_widgets.dart';
 import '../../../../core/widgets/echo_blobs.dart';
 import '../../../../core/widgets/echo_card.dart';
+import '../../../../core/widgets/echo_skeleton.dart';
 import '../../../../core/widgets/echo_text.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../feed/presentation/bloc/profile_bloc.dart';
@@ -52,12 +53,28 @@ class ProfilePage extends StatelessWidget {
             SafeArea(
               child: BlocBuilder<ProfileBloc, ProfileState>(
                 builder: (context, state) {
+                  if (state is ProfileLoading) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.sm, EchoSpacing.screenH, 100),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: const [
+                          EchoProfileHeroSkeleton(),
+                          SizedBox(height: EchoSpacing.md),
+                          EchoText('Echo features', variant: EchoTextVariant.caption, color: EchoColors.mute),
+                          SizedBox(height: EchoSpacing.sm),
+                          Expanded(child: EchoFeatureGridSkeleton()),
+                        ],
+                      ),
+                    );
+                  }
+
                   final profile = switch (state) {
                     ProfileLoaded(:final profile) => profile,
                     _ => null,
                   };
                   final isUpdatingAvatar = state is ProfileLoaded && state.isUpdatingAvatar;
-                  final name = profile?.displayName.isNotEmpty == true ? profile!.displayName : 'You';
+                  final name = profile?.displayName.trim().isNotEmpty == true ? profile!.displayName.trim() : 'Add your name';
                   final memories = profile?.memoryCount ?? 0;
                   final cities = profile?.citiesVisited ?? 0;
 
@@ -228,7 +245,7 @@ class ProfilePage extends StatelessWidget {
   }
 
   Future<void> _showDisplayNameEditor(BuildContext context, String currentName) async {
-    final controller = TextEditingController(text: currentName == 'You' ? '' : currentName);
+    final controller = TextEditingController(text: currentName == 'Add your name' ? '' : currentName);
     final result = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,

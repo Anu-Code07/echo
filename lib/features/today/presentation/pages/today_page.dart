@@ -16,6 +16,7 @@ import '../../../../core/theme/echo_typography.dart';
 import '../../../../core/widgets/brand_widgets.dart';
 import '../../../../core/widgets/echo_brand_name.dart';
 import '../../../../core/widgets/echo_card.dart';
+import '../../../../core/widgets/echo_skeleton.dart';
 import '../../../../core/widgets/echo_text.dart';
 import '../../../feed/domain/entities/post_entity.dart';
 import '../../../feed/presentation/bloc/feed_bloc.dart';
@@ -100,11 +101,14 @@ class _TodayPageState extends State<TodayPage> {
                         padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.md, EchoSpacing.screenH, 0),
                         child: BlocBuilder<ProfileBloc, ProfileState>(
                           builder: (context, state) {
+                            if (state is ProfileLoading) {
+                              return const EchoHeroSkeleton();
+                            }
                             final displayName = switch (state) {
                               ProfileLoaded(:final profile) => profile.displayName.trim().isNotEmpty
                                   ? profile.displayName.trim()
-                                  : 'Friend',
-                              _ => 'Friend',
+                                  : 'there',
+                              _ => 'there',
                             };
                             return _TodayHeroCard(displayName: displayName, postCount: totalPosts)
                                 .animate()
@@ -124,14 +128,17 @@ class _TodayPageState extends State<TodayPage> {
                             const SizedBox(height: EchoSpacing.sm),
                             BlocBuilder<StoryBloc, StoryState>(
                               builder: (context, storyState) {
+                                if (storyState is StoryLoading) {
+                                  return const EchoStoriesSkeleton();
+                                }
                                 return BlocBuilder<ProfileBloc, ProfileState>(
                                   builder: (context, profileState) {
                                     final (storyName, avatarUrl) = switch (profileState) {
                                       ProfileLoaded(:final profile) => (
-                                        profile.displayName.trim().isNotEmpty ? profile.displayName.trim() : 'Friend',
+                                        profile.displayName.trim().isNotEmpty ? profile.displayName.trim() : 'Me',
                                         profile.avatarUrl,
                                       ),
-                                      _ => ('Friend', null as String?),
+                                      _ => ('Me', null as String?),
                                     };
 
                                     StoryGroupEntity? ownGroup;
@@ -194,14 +201,36 @@ class _TodayPageState extends State<TodayPage> {
                         ).animate().fadeIn(delay: 120.ms),
                       ),
                     ),
-                    if (feedState is FeedLoading)
+                    if (feedState is FeedLoading) ...[
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.lg, EchoSpacing.screenH, EchoSpacing.sm),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              EchoText(
+                                _feedTab == _FeedTab.you ? 'Mine' : 'Friend feed',
+                                variant: EchoTextVariant.caption,
+                                color: EchoColors.mute,
+                              ),
+                              const SizedBox(height: EchoSpacing.sm),
+                              _FeedTabPicker(
+                                tab: _feedTab,
+                                myCount: myPosts.length,
+                                friendsCount: friendsPosts.length,
+                                onChanged: (tab) => setState(() => _feedTab = tab),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                       const SliverToBoxAdapter(
                         child: Padding(
-                          padding: EdgeInsets.all(EchoSpacing.xl),
-                          child: Center(child: CircularProgressIndicator(color: EchoColors.hero)),
+                          padding: EdgeInsets.only(top: EchoSpacing.sm, bottom: 120),
+                          child: EchoFeedGridSkeleton(),
                         ),
-                      )
-                    else if (feedState is FeedFailure)
+                      ),
+                    ] else if (feedState is FeedFailure)
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.all(EchoSpacing.screenH),
@@ -212,34 +241,22 @@ class _TodayPageState extends State<TodayPage> {
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.lg, EchoSpacing.screenH, EchoSpacing.sm),
-                          child: BlocBuilder<ProfileBloc, ProfileState>(
-                            builder: (context, profileState) {
-                              final displayName = switch (profileState) {
-                                ProfileLoaded(:final profile) => profile.displayName.trim().isNotEmpty
-                                    ? profile.displayName.trim()
-                                    : 'Friend',
-                                _ => 'Friend',
-                              };
-                              final firstName = TodayGreeting.firstName(displayName);
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  EchoText(
-                                    _feedTab == _FeedTab.you ? '$firstName\'s feed' : 'Friends feed',
-                                    variant: EchoTextVariant.caption,
-                                    color: EchoColors.mute,
-                                  ),
-                                  const SizedBox(height: EchoSpacing.sm),
-                                  _FeedTabPicker(
-                                    tab: _feedTab,
-                                    myCount: myPosts.length,
-                                    friendsCount: friendsPosts.length,
-                                    myLabel: firstName,
-                                    onChanged: (tab) => setState(() => _feedTab = tab),
-                                  ),
-                                ],
-                              );
-                            },
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              EchoText(
+                                _feedTab == _FeedTab.you ? 'Mine' : 'Friend feed',
+                                variant: EchoTextVariant.caption,
+                                color: EchoColors.mute,
+                              ),
+                              const SizedBox(height: EchoSpacing.sm),
+                              _FeedTabPicker(
+                                tab: _feedTab,
+                                myCount: myPosts.length,
+                                friendsCount: friendsPosts.length,
+                                onChanged: (tab) => setState(() => _feedTab = tab),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -523,14 +540,12 @@ class _FeedTabPicker extends StatelessWidget {
     required this.tab,
     required this.myCount,
     required this.friendsCount,
-    required this.myLabel,
     required this.onChanged,
   });
 
   final _FeedTab tab;
   final int myCount;
   final int friendsCount;
-  final String myLabel;
   final ValueChanged<_FeedTab> onChanged;
 
   @override
@@ -547,7 +562,7 @@ class _FeedTabPicker extends StatelessWidget {
         children: [
           Expanded(
             child: _FeedTabChip(
-              label: myLabel,
+              label: 'Mine',
               count: myCount,
               selected: tab == _FeedTab.you,
               onTap: () => onChanged(_FeedTab.you),
@@ -555,7 +570,7 @@ class _FeedTabPicker extends StatelessWidget {
           ),
           Expanded(
             child: _FeedTabChip(
-              label: 'Friends',
+              label: 'Friend feed',
               count: friendsCount,
               selected: tab == _FeedTab.friends,
               onTap: () => onChanged(_FeedTab.friends),
@@ -594,11 +609,15 @@ class _FeedTabChip extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              label,
-              style: EchoTypography.button(
-                color: selected ? EchoColors.canvas : EchoColors.ink,
-              ).copyWith(fontSize: 13),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: EchoTypography.button(
+                  color: selected ? EchoColors.canvas : EchoColors.ink,
+                ).copyWith(fontSize: 12),
+              ),
             ),
             if (count > 0) ...[
               const SizedBox(width: 6),

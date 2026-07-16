@@ -5,11 +5,12 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-import '../../../../core/motion/echo_motion.dart';
+
 import '../../../../core/theme/echo_colors.dart';
 import '../../../../core/theme/echo_spacing.dart';
 import '../../../../core/widgets/echo_brand_name.dart';
 import '../../../../core/widgets/echo_card.dart';
+import '../../../../core/widgets/echo_skeleton.dart';
 import '../../../../core/widgets/echo_text.dart';
 import '../../domain/entities/album_entity.dart';
 import '../../domain/entities/memory_entity.dart';
@@ -55,8 +56,8 @@ class _MemoriesPageState extends State<MemoriesPage> {
                 if (state is MemoryLoading)
                   const SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.all(EchoSpacing.xl),
-                      child: Center(child: CircularProgressIndicator(color: EchoColors.hero)),
+                      padding: EdgeInsets.only(top: EchoSpacing.sm, bottom: 120),
+                      child: EchoMemoryListSkeleton(),
                     ),
                   )
                 else if (state is MemoryFailure)

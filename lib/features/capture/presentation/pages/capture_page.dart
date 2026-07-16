@@ -35,6 +35,7 @@ class _CapturePageState extends State<CapturePage> {
   final _mood = TextEditingController();
   final _selectedCircles = <String>{};
   CaptureDestination _destination = CaptureDestination.story;
+  CaptureMediaType _selectedMode = CaptureMediaType.photo;
 
   @override
   void initState() {
@@ -57,6 +58,18 @@ class _CapturePageState extends State<CapturePage> {
     super.dispose();
   }
 
+  void _triggerCapture() {
+    final bloc = context.read<CaptureBloc>();
+    switch (_selectedMode) {
+      case CaptureMediaType.photo:
+        bloc.add(const CapturePickPhotoRequested());
+      case CaptureMediaType.video:
+        bloc.add(const CapturePickVideoRequested());
+      case CaptureMediaType.voice:
+        bloc.add(const CaptureRecordVoiceRequested());
+    }
+  }
+
   void _retake(CaptureMediaType? type) {
     if (type == null) return;
     final bloc = context.read<CaptureBloc>();
@@ -68,6 +81,16 @@ class _CapturePageState extends State<CapturePage> {
       case CaptureMediaType.voice:
         bloc.add(const CaptureRecordVoiceRequested());
     }
+  }
+
+  String _statusHint({required bool picking, required bool recording}) {
+    if (picking) return 'Opening…';
+    if (recording) return 'Recording your voice note…';
+    return switch (_selectedMode) {
+      CaptureMediaType.photo => 'Tap shutter to take a photo',
+      CaptureMediaType.video => 'Tap shutter to record video',
+      CaptureMediaType.voice => 'Tap shutter to record voice',
+    };
   }
 
   @override
@@ -130,7 +153,7 @@ class _CapturePageState extends State<CapturePage> {
                                     style: EchoTypography.caption(color: EchoColors.canvas.withValues(alpha: 0.6)),
                                   ),
                                   Text(
-                                    'One tap. Real life.',
+                                    'Snap your moment',
                                     style: EchoTypography.title(color: EchoColors.canvas),
                                   ),
                                 ],
@@ -145,16 +168,24 @@ class _CapturePageState extends State<CapturePage> {
                           ],
                         ),
                       ),
+                      if (mediaPath == null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, 0, EchoSpacing.screenH, EchoSpacing.sm),
+                          child: _DestinationPicker(
+                            value: _destination,
+                            onChanged: (d) => setState(() => _destination = d),
+                          ),
+                        ),
                       Expanded(
                         child: Padding(
-                          padding: const EdgeInsets.all(EchoSpacing.screenH),
+                          padding: const EdgeInsets.symmetric(horizontal: EchoSpacing.screenH),
                           child: mediaPath == null
-                              ? _CaptureModeBento(
+                              ? _CaptureStudio(
+                                  mode: _selectedMode,
                                   busy: picking || recording,
                                   recording: recording,
-                                  onPhoto: () => context.read<CaptureBloc>().add(const CapturePickPhotoRequested()),
-                                  onVideo: () => context.read<CaptureBloc>().add(const CapturePickVideoRequested()),
-                                  onVoice: () => context.read<CaptureBloc>().add(const CaptureRecordVoiceRequested()),
+                                  onModeChanged: (mode) => setState(() => _selectedMode = mode),
+                                  onShutter: _triggerCapture,
                                 )
                               : ClipRRect(
                                   borderRadius: BorderRadius.circular(EchoRadii.hero),
@@ -263,13 +294,12 @@ class _CapturePageState extends State<CapturePage> {
                                     ),
                           ),
                         ),
-                      ] else
+                      ]                       else
                         Padding(
                           padding: EdgeInsets.only(bottom: EchoSpacing.lg + MediaQuery.paddingOf(context).bottom),
-                          child: EchoText(
-                            picking ? 'Opening camera…' : recording ? 'Recording…' : 'Choose a format below',
-                            variant: EchoTextVariant.caption,
-                            color: EchoColors.canvas.withValues(alpha: 0.5),
+                          child: Text(
+                            _statusHint(picking: picking, recording: recording),
+                            style: EchoTypography.caption(color: EchoColors.canvas.withValues(alpha: 0.65)),
                             textAlign: TextAlign.center,
                           ),
                         ),
@@ -298,203 +328,359 @@ class _CaptureBackdrop extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment(-0.3, -1),
               end: Alignment(0.8, 1.2),
-              colors: [Color(0xFF312E81), Color(0xFF1E1B4B), Color(0xFF0E0F0C)],
-              stops: [0.0, 0.55, 1.0],
+              colors: [Color(0xFF4338CA), Color(0xFF1E1B4B), Color(0xFF0E0F0C)],
+              stops: [0.0, 0.5, 1.0],
             ),
           ),
         ),
         Positioned(
-          top: 80,
-          right: -30,
+          top: 60,
+          right: -50,
           child: Container(
-            width: 160,
-            height: 160,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: EchoColors.heroLight.withValues(alpha: 0.12)),
+            width: 200,
+            height: 200,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: EchoColors.heroLight.withValues(alpha: 0.18)),
           ),
         ),
         Positioned(
-          bottom: 120,
-          left: -40,
+          top: 220,
+          left: -60,
           child: Container(
-            width: 140,
-            height: 140,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: EchoColors.pink.withValues(alpha: 0.08)),
+            width: 160,
+            height: 160,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: EchoColors.lime.withValues(alpha: 0.1)),
           ),
         ),
+        Positioned(
+          bottom: 100,
+          right: 20,
+          child: Container(
+            width: 120,
+            height: 120,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: EchoColors.pink.withValues(alpha: 0.12)),
+          ),
+        ),
+        Positioned.fill(child: CustomPaint(painter: _GridPainter())),
       ],
     );
   }
 }
 
-class _CaptureModeBento extends StatelessWidget {
-  const _CaptureModeBento({
+class _GridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = EchoColors.canvas.withValues(alpha: 0.03)
+      ..strokeWidth = 1;
+    const step = 32.0;
+    for (var x = 0.0; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+    for (var y = 0.0; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _CaptureStudio extends StatelessWidget {
+  const _CaptureStudio({
+    required this.mode,
     required this.busy,
     required this.recording,
-    required this.onPhoto,
-    required this.onVideo,
-    required this.onVoice,
+    required this.onModeChanged,
+    required this.onShutter,
   });
 
+  final CaptureMediaType mode;
   final bool busy;
   final bool recording;
-  final VoidCallback onPhoto;
-  final VoidCallback onVideo;
-  final VoidCallback onVoice;
+  final ValueChanged<CaptureMediaType> onModeChanged;
+  final VoidCallback onShutter;
+
+  Color get _accent => switch (mode) {
+        CaptureMediaType.photo => EchoColors.yellow,
+        CaptureMediaType.video => EchoColors.mint,
+        CaptureMediaType.voice => EchoColors.pink,
+      };
+
+  IconData get _shutterIcon => switch (mode) {
+        CaptureMediaType.photo => LucideIcons.camera,
+        CaptureMediaType.video => LucideIcons.video,
+        CaptureMediaType.voice => LucideIcons.mic,
+      };
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
         Expanded(
-          flex: 3,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Stack(
+            alignment: Alignment.center,
             children: [
-              Expanded(
-                flex: 3,
-                child: _CaptureTile(
-                  label: 'Photo',
-                  icon: LucideIcons.camera,
-                  accent: EchoColors.yellow,
-                  large: true,
-                  onTap: busy ? null : onPhoto,
-                ).animate().fadeIn(delay: 80.ms).slideY(begin: 0.06, end: 0, curve: EchoMotion.spring),
-              ),
-              const SizedBox(width: EchoSpacing.sm),
-              Expanded(
-                flex: 2,
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: _CaptureTile(
-                        label: 'Video',
-                        icon: LucideIcons.video,
-                        accent: EchoColors.mint,
-                        onTap: busy ? null : onVideo,
-                      ).animate().fadeIn(delay: 140.ms).slideY(begin: 0.06, end: 0, curve: EchoMotion.spring),
-                    ),
-                    const SizedBox(height: EchoSpacing.sm),
-                    Expanded(
-                      child: _CaptureTile(
-                        label: 'Voice',
-                        icon: LucideIcons.mic,
-                        accent: EchoColors.pink,
-                        recording: recording,
-                        onTap: busy ? null : onVoice,
-                      ).animate().fadeIn(delay: 200.ms).slideY(begin: 0.06, end: 0, curve: EchoMotion.spring),
-                    ),
-                  ],
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: EchoSpacing.md),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(EchoRadii.hero),
+                  border: Border.all(color: EchoColors.canvas.withValues(alpha: 0.12), width: 1.5),
+                  color: EchoColors.canvas.withValues(alpha: 0.04),
                 ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(EchoRadii.hero),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Positioned(
+                        top: 16,
+                        left: 16,
+                        child: _ViewfinderCorner(rotation: 0),
+                      ),
+                      Positioned(
+                        top: 16,
+                        right: 16,
+                        child: _ViewfinderCorner(rotation: 1.5708),
+                      ),
+                      Positioned(
+                        bottom: 16,
+                        left: 16,
+                        child: _ViewfinderCorner(rotation: -1.5708),
+                      ),
+                      Positioned(
+                        bottom: 16,
+                        right: 16,
+                        child: _ViewfinderCorner(rotation: 3.14159),
+                      ),
+                      Center(
+                        child: Opacity(
+                          opacity: 0.2,
+                          child: EchoMascot(variant: MascotVariant.icon, size: 100, rounded: true),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ).animate().fadeIn(duration: 400.ms),
+              if (recording)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: EchoColors.pink.withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(EchoRadii.pill),
+                    boxShadow: EchoShadows.soft,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(color: EchoColors.canvas, shape: BoxShape.circle),
+                      ).animate(onPlay: (c) => c.repeat(reverse: true)).fade(begin: 1, end: 0.3, duration: 600.ms),
+                      const SizedBox(width: 8),
+                      Text('Recording…', style: EchoTypography.button(color: EchoColors.ink).copyWith(fontSize: 13)),
+                    ],
+                  ),
+                ).animate().fadeIn(),
+              _ShutterButton(
+                accent: _accent,
+                icon: _shutterIcon,
+                busy: busy,
+                recording: recording,
+                onTap: busy ? null : onShutter,
               ),
             ],
           ),
         ),
         const SizedBox(height: EchoSpacing.md),
-        Expanded(
-          flex: 2,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(EchoRadii.hero),
-                  border: Border.all(color: EchoColors.canvas.withValues(alpha: 0.06)),
-                  color: EchoColors.canvas.withValues(alpha: 0.04),
-                ),
-              ),
-              const Opacity(opacity: 0.35, child: EchoMascot(variant: MascotVariant.icon, size: 88, rounded: true)),
-              Positioned(
-                bottom: EchoSpacing.md,
-                child: EchoPressable(
-                  onTap: busy ? null : onPhoto,
-                  scale: 0.92,
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: EchoColors.canvas,
-                      boxShadow: EchoShadows.float,
-                      border: Border.all(color: EchoColors.lime, width: 3),
-                    ),
-                    child: const Icon(LucideIcons.aperture, color: EchoColors.hero, size: 30),
-                  ),
-                ).animate(onPlay: (c) => c.repeat(reverse: true)).scale(
-                      begin: const Offset(1, 1),
-                      end: const Offset(1.04, 1.04),
-                      duration: 1800.ms,
-                      curve: Curves.easeInOut,
-                    ),
-              ),
-            ],
-          ).animate().fadeIn(delay: 260.ms),
-        ),
+        Row(
+          children: [
+            _CaptureModeChip(
+              label: 'Photo',
+              icon: LucideIcons.camera,
+              accent: EchoColors.yellow,
+              selected: mode == CaptureMediaType.photo,
+              onTap: busy ? null : () => onModeChanged(CaptureMediaType.photo),
+            ),
+            const SizedBox(width: EchoSpacing.sm),
+            _CaptureModeChip(
+              label: 'Video',
+              icon: LucideIcons.video,
+              accent: EchoColors.mint,
+              selected: mode == CaptureMediaType.video,
+              onTap: busy ? null : () => onModeChanged(CaptureMediaType.video),
+            ),
+            const SizedBox(width: EchoSpacing.sm),
+            _CaptureModeChip(
+              label: 'Voice',
+              icon: LucideIcons.mic,
+              accent: EchoColors.pink,
+              selected: mode == CaptureMediaType.voice,
+              onTap: busy ? null : () => onModeChanged(CaptureMediaType.voice),
+            ),
+          ],
+        ).animate().fadeIn(delay: 120.ms).slideY(begin: 0.08, end: 0, curve: EchoMotion.spring),
+        const SizedBox(height: EchoSpacing.sm),
       ],
     );
   }
 }
 
-class _CaptureTile extends StatelessWidget {
-  const _CaptureTile({
-    required this.label,
-    required this.icon,
+class _ViewfinderCorner extends StatelessWidget {
+  const _ViewfinderCorner({required this.rotation});
+
+  final double rotation;
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.rotate(
+      angle: rotation,
+      child: CustomPaint(
+        size: const Size(28, 28),
+        painter: _CornerPainter(color: EchoColors.lime.withValues(alpha: 0.8)),
+      ),
+    );
+  }
+}
+
+class _CornerPainter extends CustomPainter {
+  _CornerPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 3
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset.zero, Offset(size.width, 0), paint);
+    canvas.drawLine(Offset.zero, Offset(0, size.height), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CornerPainter oldDelegate) => oldDelegate.color != color;
+}
+
+class _ShutterButton extends StatelessWidget {
+  const _ShutterButton({
     required this.accent,
-    required this.onTap,
-    this.large = false,
-    this.recording = false,
+    required this.icon,
+    required this.busy,
+    required this.recording,
+    this.onTap,
   });
 
-  final String label;
-  final IconData icon;
   final Color accent;
-  final VoidCallback? onTap;
-  final bool large;
+  final IconData icon;
+  final bool busy;
   final bool recording;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return EchoPressable(
       onTap: onTap,
-      scale: 0.96,
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.all(large ? EchoSpacing.lg : EchoSpacing.md),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(EchoRadii.lg),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              accent.withValues(alpha: 0.95),
-              accent.withValues(alpha: 0.65),
-            ],
-          ),
-          boxShadow: EchoShadows.soft,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      scale: 0.94,
+      child: SizedBox(
+        width: 112,
+        height: 112,
+        child: Stack(
+          alignment: Alignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
+              width: 112,
+              height: 112,
               decoration: BoxDecoration(
-                color: EchoColors.canvas.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(EchoRadii.sm),
+                shape: BoxShape.circle,
+                border: Border.all(color: accent.withValues(alpha: 0.45), width: 2),
               ),
-              child: Icon(icon, size: large ? 26 : 20, color: EchoColors.ink),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: EchoTypography.button(color: EchoColors.ink).copyWith(fontSize: large ? 18 : 14),
+            ).animate(onPlay: (c) => c.repeat()).scale(
+                  begin: const Offset(1, 1),
+                  end: const Offset(1.12, 1.12),
+                  duration: 1600.ms,
+                  curve: Curves.easeInOut,
                 ),
-                if (recording)
-                  Text('Recording…', style: EchoTypography.caption(color: EchoColors.ink.withValues(alpha: 0.7))),
-              ],
+            Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: accent, width: 3),
+                boxShadow: [
+                  BoxShadow(color: accent.withValues(alpha: 0.35), blurRadius: 24, spreadRadius: 2),
+                ],
+              ),
+            ),
+            Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: recording ? EchoColors.pink : EchoColors.canvas,
+                boxShadow: EchoShadows.float,
+              ),
+              child: busy
+                  ? const Padding(
+                      padding: EdgeInsets.all(22),
+                      child: CircularProgressIndicator(strokeWidth: 2.5, color: EchoColors.hero),
+                    )
+                  : Icon(icon, size: 32, color: EchoColors.hero),
             ),
           ],
+        ),
+      ),
+    ).animate().fadeIn(delay: 200.ms).scale(begin: const Offset(0.9, 0.9), curve: EchoMotion.spring);
+  }
+}
+
+class _CaptureModeChip extends StatelessWidget {
+  const _CaptureModeChip({
+    required this.label,
+    required this.icon,
+    required this.accent,
+    required this.selected,
+    this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color accent;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: EchoPressable(
+        onTap: onTap,
+        scale: 0.97,
+        child: AnimatedContainer(
+          duration: EchoMotion.fast,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+          decoration: BoxDecoration(
+            color: selected ? accent : EchoColors.canvas.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(EchoRadii.lg),
+            border: Border.all(
+              color: selected ? accent : EchoColors.canvas.withValues(alpha: 0.12),
+              width: selected ? 2 : 1,
+            ),
+            boxShadow: selected ? [BoxShadow(color: accent.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))] : null,
+          ),
+          child: Column(
+            children: [
+              Icon(icon, size: 22, color: selected ? EchoColors.ink : EchoColors.canvas.withValues(alpha: 0.85)),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                style: EchoTypography.button(
+                  color: selected ? EchoColors.ink : EchoColors.canvas.withValues(alpha: 0.85),
+                ).copyWith(fontSize: 13),
+              ),
+            ],
+          ),
         ),
       ),
     );

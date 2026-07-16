@@ -78,7 +78,7 @@ class ProfilePage extends StatelessWidget {
                   final memories = profile?.memoryCount ?? 0;
                   final cities = profile?.citiesVisited ?? 0;
 
-                  return Padding(
+                  return SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(EchoSpacing.screenH, EchoSpacing.sm, EchoSpacing.screenH, 100),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -94,45 +94,45 @@ class ProfilePage extends StatelessWidget {
                         const SizedBox(height: EchoSpacing.md),
                         const EchoText('Echo features', variant: EchoTextVariant.caption, color: EchoColors.mute),
                         const SizedBox(height: EchoSpacing.sm),
-                        Expanded(
-                          child: GridView.count(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: EchoSpacing.sm,
-                            crossAxisSpacing: EchoSpacing.sm,
-                            childAspectRatio: 1.05,
-                            physics: const NeverScrollableScrollPhysics(),
-                            children: [
-                              _FeatureTile(
-                                icon: LucideIcons.scanLine,
-                                title: 'Connect',
-                                subtitle: 'Scan QR to add friends',
-                                tone: EchoTone.hero,
-                                onTap: () => context.push('/connect'),
-                              ),
-                              _FeatureTile(
-                                icon: LucideIcons.globe,
-                                title: 'Travel stats',
-                                subtitle: 'Places & map',
-                                tone: EchoTone.blue,
-                                onTap: () => context.go('/map'),
-                              ),
-                              _FeatureTile(
-                                icon: LucideIcons.heartHandshake,
-                                title: 'Relationships',
-                                subtitle: 'Shared moments',
-                                tone: EchoTone.yellow,
-                                onTap: () => context.go('/memories'),
-                              ),
-                              _FeatureTile(
-                                icon: LucideIcons.sparkles,
-                                title: 'AI Wrapped',
-                                subtitle: 'Monthly highlights',
-                                tone: EchoTone.mint,
-                                onTap: () {},
-                              ),
-                            ],
-                          ),
+                        GridView.count(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: EchoSpacing.sm,
+                          crossAxisSpacing: EchoSpacing.sm,
+                          childAspectRatio: 1.05,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          children: [
+                            _FeatureTile(
+                              icon: LucideIcons.scanLine,
+                              title: 'Connect',
+                              subtitle: 'Scan QR to add friends',
+                              tone: EchoTone.hero,
+                              onTap: () => context.push('/connect'),
+                            ),
+                            _FeatureTile(
+                              icon: LucideIcons.globe,
+                              title: 'Travel stats',
+                              subtitle: 'Places & map',
+                              tone: EchoTone.blue,
+                              onTap: () => context.go('/map'),
+                            ),
+                            _FeatureTile(
+                              icon: LucideIcons.heartHandshake,
+                              title: 'Relationships',
+                              subtitle: 'Shared moments',
+                              tone: EchoTone.yellow,
+                              onTap: () => context.go('/memories'),
+                            ),
+                            _FeatureTile(
+                              icon: LucideIcons.sparkles,
+                              title: 'AI Wrapped',
+                              subtitle: 'Monthly highlights',
+                              tone: EchoTone.mint,
+                              onTap: () {},
+                            ),
+                          ],
                         ),
+                        const SizedBox(height: EchoSpacing.lg),
                         EchoCard(
                           tone: EchoTone.canvas,
                           padding: const EdgeInsets.symmetric(horizontal: EchoSpacing.md, vertical: EchoSpacing.xs),
